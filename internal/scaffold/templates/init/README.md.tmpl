@@ -1,0 +1,86 @@
+# {{toCamel .ServiceName}}
+
+A service built on [contract-to-cash/core](https://github.com/contract-to-cash/core).
+
+## Quick Start
+
+```bash
+make run
+```
+
+The server starts on port {{.Port}}.
+
+## Configuration
+
+| Env Variable | Default | Description |
+|---|---|---|
+| `PORT` | `{{.Port}}` | HTTP server port |
+| `LOG_LEVEL` | `info` | Log level |
+| `DATABASE_URL` | | Database connection string |
+
+## Contract Types
+
+{{- if .HasContractType "subscription"}}
+- **Subscription** - Recurring billing with contract lifecycle
+{{- end}}
+{{- if .HasContractType "usage-based"}}
+- **Usage-based** - Metered billing based on consumption
+{{- end}}
+{{- if .HasContractType "one-time"}}
+- **One-time** - Single charge purchases
+{{- end}}
+
+## Billing Cycles
+
+{{- range .BillingCycles}}
+- {{.}}
+{{- end}}
+
+## Pricing Models
+
+{{- range .PricingModels}}
+- {{.}}
+{{- end}}
+
+## API Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/health` | Health check |
+{{- if .HasContractType "subscription"}}
+| `POST` | `/contracts` | Create a contract |
+| `POST` | `/contracts/{id}/activate` | Activate a contract |
+| `POST` | `/contracts/{id}/cancel` | Cancel a contract |
+{{- end}}
+{{- if .HasContractType "one-time"}}
+| `POST` | `/purchases` | Create a one-time purchase |
+{{- end}}
+{{- if .HasContractType "usage-based"}}
+| `POST` | `/usage` | Record usage data |
+{{- end}}
+| `POST` | `/invoices` | Generate an invoice |
+| `POST` | `/payments` | Process a payment |
+
+## Development
+
+```bash
+make test    # Run tests
+make vet     # Run go vet
+make build   # Build binary
+```
+
+## Project Structure
+
+```
+├── cmd/                      # CLI commands (cobra)
+│   ├── root.go
+│   └── serve.go
+├── internal/
+│   ├── config/               # Configuration
+│   ├── handler/              # HTTP handlers
+│   ├── infrastructure/       # Repository & gateway implementations
+│   └── plugin/               # Custom plugins
+├── main.go
+├── Makefile
+└── Dockerfile
+```

@@ -1,0 +1,59 @@
+package plugin
+
+import (
+	"context"
+{{- if .NeedsContract}}
+	"github.com/contract-to-cash/core/domain/contract"
+{{- end}}
+	"github.com/contract-to-cash/core/plugin"
+)
+
+// {{toCamel .Name}}Plugin implements the following hooks:
+{{- range .Hooks}}
+// - plugin.{{.InterfaceName}}
+{{- end}}
+type {{toCamel .Name}}Plugin struct {
+	priority int
+}
+
+// Compile-time interface checks.
+var _ plugin.Plugin = (*{{toCamel .Name}}Plugin)(nil)
+{{- range .Hooks}}
+var _ plugin.{{.InterfaceName}} = (*{{toCamel $.Name}}Plugin)(nil)
+{{- end}}
+
+// New{{toCamel .Name}}Plugin creates a new {{toCamel .Name}}Plugin.
+func New{{toCamel .Name}}Plugin() *{{toCamel .Name}}Plugin {
+	return &{{toCamel .Name}}Plugin{
+		priority: plugin.PriorityNormal,
+	}
+}
+
+// Plugin interface implementation.
+
+func (p *{{toCamel .Name}}Plugin) Name() string    { return "{{.Name}}" }
+func (p *{{toCamel .Name}}Plugin) Version() string { return "1.0.0" }
+func (p *{{toCamel .Name}}Plugin) Priority() int   { return p.priority }
+
+func (p *{{toCamel .Name}}Plugin) Initialize(ctx context.Context, cfg plugin.Config) error {
+	if v, ok := cfg["priority"]; ok {
+		if n, ok := v.(int); ok {
+			p.priority = n
+		}
+	}
+	return nil
+}
+
+func (p *{{toCamel .Name}}Plugin) Shutdown(ctx context.Context) error {
+	return nil
+}
+
+// Hook implementations.
+{{range .Hooks}}
+{{range .Methods}}
+func (p *{{toCamel $.Name}}Plugin) {{.Signature}} {
+	// TODO: Implement {{.Name}}.
+	return nil
+}
+{{end}}
+{{- end}}

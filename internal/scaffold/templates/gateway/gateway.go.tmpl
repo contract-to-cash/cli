@@ -1,0 +1,68 @@
+package infrastructure
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/contract-to-cash/core/application/port"
+)
+
+// {{toCamel .Name}}Gateway implements port.PaymentGateway for {{.Name}}.
+type {{toCamel .Name}}Gateway struct{}
+
+var _ port.PaymentGateway = (*{{toCamel .Name}}Gateway)(nil)
+
+// New{{toCamel .Name}}Gateway creates a new {{toCamel .Name}}Gateway.
+func New{{toCamel .Name}}Gateway() *{{toCamel .Name}}Gateway {
+	return &{{toCamel .Name}}Gateway{}
+}
+
+func (g *{{toCamel .Name}}Gateway) ID() string {
+	return "{{.Name}}"
+}
+
+func (g *{{toCamel .Name}}Gateway) SupportedMethods() []port.PaymentMethodType {
+	return []port.PaymentMethodType{
+		{{- range .Methods}}
+		"{{.}}",
+		{{- end}}
+	}
+}
+
+func (g *{{toCamel .Name}}Gateway) Charge(ctx context.Context, req *port.ChargeRequest) (*port.ChargeResponse, error) {
+	return nil, fmt.Errorf("{{.Name}}: Charge not implemented")
+}
+
+func (g *{{toCamel .Name}}Gateway) Authorize(ctx context.Context, req *port.AuthorizeRequest) (*port.AuthorizeResponse, error) {
+	return nil, fmt.Errorf("{{.Name}}: Authorize not implemented")
+}
+
+func (g *{{toCamel .Name}}Gateway) Capture(ctx context.Context, req *port.CaptureRequest) (*port.CaptureResponse, error) {
+	return nil, fmt.Errorf("{{.Name}}: Capture not implemented")
+}
+
+func (g *{{toCamel .Name}}Gateway) Refund(ctx context.Context, req *port.RefundRequest) (*port.RefundResponse, error) {
+	return nil, fmt.Errorf("{{.Name}}: Refund not implemented")
+}
+
+func (g *{{toCamel .Name}}Gateway) Void(ctx context.Context, req *port.VoidRequest) (*port.VoidResponse, error) {
+	return nil, fmt.Errorf("{{.Name}}: Void not implemented")
+}
+
+func (g *{{toCamel .Name}}Gateway) GetTransaction(ctx context.Context, transactionID string) (*port.TransactionDetail, error) {
+	return nil, fmt.Errorf("{{.Name}}: GetTransaction not implemented")
+}
+
+func (g *{{toCamel .Name}}Gateway) SupportsMethod(method port.PaymentMethodType) bool {
+	for _, m := range g.SupportedMethods() {
+		if m == method {
+			return true
+		}
+	}
+	return false
+}
+
+func (g *{{toCamel .Name}}Gateway) ValidateConfig(ctx context.Context) error {
+	// TODO: Validate gateway configuration.
+	return nil
+}

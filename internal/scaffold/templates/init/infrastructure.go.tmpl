@@ -1,0 +1,79 @@
+package infrastructure
+
+import (
+	"github.com/contract-to-cash/core/application/service"
+	"github.com/contract-to-cash/core/domain/shared"
+	"github.com/contract-to-cash/core/eventstore"
+	"github.com/contract-to-cash/core/infrastructure/inmemory"
+	"github.com/contract-to-cash/core/plugin"
+)
+
+// Infra holds all infrastructure dependencies.
+type Infra struct {
+	Clock          shared.Clock
+	EventStore     eventstore.Store
+	ContractRepo   *inmemory.InMemoryContractRepository
+	InvoiceRepo    *inmemory.InMemoryInvoiceRepository
+	PaymentRepo    *inmemory.InMemoryPaymentRepository
+	PriceRepo      *inmemory.InMemoryPriceRepository
+	ProductRepo    *inmemory.InMemoryProductRepository
+{{- if .HasContractType "usage-based"}}
+	UsageRepo      *inmemory.InMemoryUsageRepository
+{{- end}}
+	Registry       *plugin.Registry
+	BillingService *service.BillingService
+}
+
+// Setup creates infrastructure with in-memory implementations.
+// Replace with real implementations (PostgreSQL, etc.) for production.
+func Setup() *Infra {
+	clock := shared.NewRealClock()
+	es := inmemory.NewInMemoryEventStore(clock)
+
+	contractRepo := inmemory.NewInMemoryContractRepository(es, clock)
+	invoiceRepo := inmemory.NewInMemoryInvoiceRepository(clock)
+	paymentRepo := inmemory.NewInMemoryPaymentRepository()
+	priceRepo := inmemory.NewInMemoryPriceRepository()
+	productRepo := inmemory.NewInMemoryProductRepository()
+{{- if .HasContractType "usage-based"}}
+	usageRepo := inmemory.NewInMemoryUsageRepository()
+{{- end}}
+
+	registry := plugin.NewRegistry()
+	// TODO: Register your plugins here.
+	// registry.Register(yourPlugin)
+	// registry.InitializeAll(ctx, configs)
+
+	billingService := service.NewBillingService(
+		contractRepo,
+		invoiceRepo,
+{{- if .HasContractType "usage-based"}}
+		usageRepo,
+{{- else}}
+		nil, // usageRepo: add if you need usage-based billing
+{{- end}}
+		service.DefaultBalanceConfig(),
+		priceRepo,
+		productRepo,
+		registry,
+		service.BillingConfig{
+			DaysUntilDue: 30,
+		},
+		clock,
+	)
+
+	return &Infra{
+		Clock:          clock,
+		EventStore:     es,
+		ContractRepo:   contractRepo,
+		InvoiceRepo:    invoiceRepo,
+		PaymentRepo:    paymentRepo,
+		PriceRepo:      priceRepo,
+		ProductRepo:    productRepo,
+{{- if .HasContractType "usage-based"}}
+		UsageRepo:      usageRepo,
+{{- end}}
+		Registry:       registry,
+		BillingService: billingService,
+	}
+}

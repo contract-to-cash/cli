@@ -1,0 +1,29 @@
+package infrastructure
+
+import (
+	"context"
+	"testing"
+)
+
+func TestNew{{toCamel .EntityName}}Repository(t *testing.T) {
+	repo := New{{toCamel .EntityName}}Repository()
+	ctx := context.Background()
+
+	err := repo.Save(ctx, "test-1", "data")
+	if err != nil {
+		t.Fatalf("unexpected error on Save: %v", err)
+	}
+
+	entity, err := repo.FindByID(ctx, "test-1")
+	if err != nil {
+		t.Fatalf("unexpected error on FindByID: %v", err)
+	}
+	if entity != "data" {
+		t.Errorf("expected %q, got %v", "data", entity)
+	}
+
+	_, err = repo.FindByID(ctx, "nonexistent")
+	if err == nil {
+		t.Error("expected error for nonexistent entity")
+	}
+}

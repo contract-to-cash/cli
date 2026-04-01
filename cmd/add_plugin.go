@@ -1,0 +1,56 @@
+package cmd
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/contract-to-cash/cli/internal/prompt"
+	"github.com/contract-to-cash/cli/internal/scaffold"
+	"github.com/spf13/cobra"
+)
+
+var pluginHooks string
+
+var addPluginCmd = &cobra.Command{
+	Use:   "plugin <plugin-name>",
+	Short: "Add a plugin skeleton",
+	Long:  "Scaffolds a new plugin that implements the specified hooks from contract-to-cash/core.",
+	Args:  cobra.ExactArgs(1),
+	RunE:  runAddPlugin,
+}
+
+func init() {
+	addPluginCmd.Flags().StringVar(&pluginHooks, "hooks", "", "Comma-separated hooks to implement (e.g. discount,tax,contract-activate)")
+	addCmd.AddCommand(addPluginCmd)
+}
+
+func runAddPlugin(cmd *cobra.Command, args []string) error {
+	name := args[0]
+	if !validName.MatchString(name) {
+		return fmt.Errorf("invalid plugin name %q: must be lowercase alphanumeric with hyphens", name)
+	}
+
+	var hookList []string
+
+	if pluginHooks != "" {
+		// Non-interactive: use --hooks flag
+		hookList = strings.Split(pluginHooks, ",")
+		for i := range hookList {
+			hookList[i] = strings.TrimSpace(hookList[i])
+		}
+	} else {
+		// Interactive: show hook selector
+		answers, err := prompt.RunAddPluginWizard(name)
+		if err != nil {
+			return fmt.Errorf("wizard cancelled: %w", err)
+		}
+		hookList = answers.Hooks
+	}
+
+	if len(hookList) == 0 {
+		return fmt.Errorf("no hooks selected")
+	}
+
+	fmt.Printf("Adding plugin %s with hooks: %s\n\n", name, strings.Join(hookList, ", "))
+	return scaffold.AddPlugin(".", name, hookList)
+}

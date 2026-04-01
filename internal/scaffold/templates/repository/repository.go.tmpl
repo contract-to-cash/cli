@@ -1,0 +1,48 @@
+package infrastructure
+
+import (
+	"context"
+	"fmt"
+	"sync"
+)
+
+// {{toCamel .EntityName}}Repository is an in-memory implementation.
+// Replace with a real database implementation for production.
+type {{toCamel .EntityName}}Repository struct {
+	mu   sync.RWMutex
+	data map[string]any
+}
+
+// New{{toCamel .EntityName}}Repository creates a new {{toCamel .EntityName}}Repository.
+func New{{toCamel .EntityName}}Repository() *{{toCamel .EntityName}}Repository {
+	return &{{toCamel .EntityName}}Repository{
+		data: make(map[string]any),
+	}
+}
+
+// Save stores an entity.
+func (r *{{toCamel .EntityName}}Repository) Save(ctx context.Context, id string, entity any) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.data[id] = entity
+	return nil
+}
+
+// FindByID retrieves an entity by ID.
+func (r *{{toCamel .EntityName}}Repository) FindByID(ctx context.Context, id string) (any, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	entity, ok := r.data[id]
+	if !ok {
+		return nil, fmt.Errorf("{{.EntityName}} not found: %s", id)
+	}
+	return entity, nil
+}
+
+// Delete removes an entity by ID.
+func (r *{{toCamel .EntityName}}Repository) Delete(ctx context.Context, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.data, id)
+	return nil
+}
