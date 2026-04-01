@@ -4,6 +4,7 @@ package scaffold
 type HookMeta struct {
 	Name          string // CLI name, e.g. "discount"
 	InterfaceName string // Go interface, e.g. "DiscountHook"
+	ImportGroups  []string // additional import groups: "contract", "invoice", "payment", "shared"
 	Methods       []HookMethod
 }
 
@@ -14,126 +15,157 @@ type HookMethod struct {
 }
 
 // AllHooks is the registry of all known hooks from contract-to-cash/core.
+// Signatures are taken directly from the core source.
 var AllHooks = []HookMeta{
+	// --- Billing hooks (use *plugin.CalculationContext) ---
 	{
 		Name: "discount", InterfaceName: "DiscountHook",
+		ImportGroups: []string{"shared"},
 		Methods: []HookMethod{
-			{"CalculateDiscount", "CalculateDiscount(ctx *plugin.Context, items []plugin.LineItemForDiscount) ([]plugin.DiscountResult, error)"},
+			{"CalculateDiscount", "CalculateDiscount(ctx *plugin.CalculationContext) (shared.Money, error)"},
 		},
 	},
 	{
 		Name: "tax", InterfaceName: "TaxHook",
+		ImportGroups: []string{"shared"},
 		Methods: []HookMethod{
-			{"CalculateTax", "CalculateTax(ctx *plugin.Context, items []plugin.LineItemForTax) ([]plugin.TaxResult, error)"},
+			{"CalculateTax", "CalculateTax(ctx *plugin.CalculationContext) (shared.Money, error)"},
 		},
 	},
 	{
 		Name: "invoice-lifecycle", InterfaceName: "InvoiceLifecycleHook",
+		ImportGroups: []string{"invoice"},
 		Methods: []HookMethod{
-			{"BeforeCalculation", "BeforeCalculation(ctx *plugin.Context, contractID string) error"},
-			{"AfterCalculation", "AfterCalculation(ctx *plugin.Context, invoice *plugin.InvoiceData) error"},
+			{"BeforeCalculation", "BeforeCalculation(ctx *plugin.CalculationContext) error"},
+			{"AfterCalculation", "AfterCalculation(ctx *plugin.CalculationContext, inv *invoice.Invoice) error"},
 		},
 	},
+
+	// --- Contract lifecycle hooks (use *plugin.Context) ---
 	{
 		Name: "contract-create", InterfaceName: "OnContractCreateHook",
+		ImportGroups: []string{"contract"},
 		Methods: []HookMethod{
-			{"OnContractCreate", "OnContractCreate(ctx *plugin.Context, aggregate *contract.ContractAggregate) error"},
+			{"OnContractCreate", "OnContractCreate(ctx *plugin.Context, c *contract.ContractAggregate) error"},
 		},
 	},
 	{
 		Name: "contract-activate", InterfaceName: "OnContractActivateHook",
+		ImportGroups: []string{"contract"},
 		Methods: []HookMethod{
-			{"OnContractActivate", "OnContractActivate(ctx *plugin.Context, aggregate *contract.ContractAggregate) error"},
+			{"OnContractActivate", "OnContractActivate(ctx *plugin.Context, c *contract.ContractAggregate) error"},
 		},
 	},
 	{
 		Name: "contract-suspend", InterfaceName: "OnContractSuspendHook",
+		ImportGroups: []string{"contract"},
 		Methods: []HookMethod{
-			{"OnContractSuspend", "OnContractSuspend(ctx *plugin.Context, aggregate *contract.ContractAggregate) error"},
+			{"OnContractSuspend", "OnContractSuspend(ctx *plugin.Context, c *contract.ContractAggregate) error"},
 		},
 	},
 	{
 		Name: "contract-resume", InterfaceName: "OnContractResumeHook",
+		ImportGroups: []string{"contract"},
 		Methods: []HookMethod{
-			{"OnContractResume", "OnContractResume(ctx *plugin.Context, aggregate *contract.ContractAggregate) error"},
+			{"OnContractResume", "OnContractResume(ctx *plugin.Context, c *contract.ContractAggregate) error"},
 		},
 	},
 	{
 		Name: "contract-cancel", InterfaceName: "OnContractCancelHook",
+		ImportGroups: []string{"contract"},
 		Methods: []HookMethod{
-			{"OnContractCancel", "OnContractCancel(ctx *plugin.Context, aggregate *contract.ContractAggregate) error"},
+			{"OnContractCancel", "OnContractCancel(ctx *plugin.Context, c *contract.ContractAggregate) error"},
 		},
 	},
 	{
 		Name: "contract-renew", InterfaceName: "OnContractRenewHook",
+		ImportGroups: []string{"contract"},
 		Methods: []HookMethod{
-			{"OnContractRenew", "OnContractRenew(ctx *plugin.Context, aggregate *contract.ContractAggregate) error"},
+			{"OnContractRenew", "OnContractRenew(ctx *plugin.Context, c *contract.ContractAggregate) error"},
 		},
 	},
 	{
 		Name: "contract-trial-end", InterfaceName: "OnContractTrialEndHook",
+		ImportGroups: []string{"contract"},
 		Methods: []HookMethod{
-			{"OnContractTrialEnd", "OnContractTrialEnd(ctx *plugin.Context, aggregate *contract.ContractAggregate) error"},
+			{"OnContractTrialEnd", "OnContractTrialEnd(ctx *plugin.Context, c *contract.ContractAggregate, converted bool) error"},
 		},
 	},
+
+	// --- Payment hooks (use *plugin.PaymentContext) ---
 	{
 		Name: "before-charge", InterfaceName: "BeforeChargeHook",
+		ImportGroups: []string{"shared"},
 		Methods: []HookMethod{
-			{"BeforeCharge", "BeforeCharge(ctx *plugin.Context, req *plugin.ChargeRequest) error"},
+			{"BeforeCharge", "BeforeCharge(ctx *plugin.PaymentContext, amount shared.Money) error"},
 		},
 	},
 	{
 		Name: "after-charge", InterfaceName: "AfterChargeHook",
 		Methods: []HookMethod{
-			{"AfterCharge", "AfterCharge(ctx *plugin.Context, result *plugin.ChargeResult) error"},
+			{"AfterCharge", "AfterCharge(ctx *plugin.PaymentContext) error"},
 		},
 	},
 	{
 		Name: "payment-failed", InterfaceName: "OnPaymentFailedHook",
 		Methods: []HookMethod{
-			{"OnPaymentFailed", "OnPaymentFailed(ctx *plugin.Context, failure *plugin.PaymentFailure) error"},
+			{"OnPaymentFailed", "OnPaymentFailed(ctx *plugin.PaymentContext, err error) error"},
 		},
 	},
 	{
 		Name: "refund", InterfaceName: "OnRefundHook",
+		ImportGroups: []string{"shared"},
 		Methods: []HookMethod{
-			{"OnRefund", "OnRefund(ctx *plugin.Context, refund *plugin.RefundData) error"},
+			{"OnRefund", "OnRefund(ctx *plugin.PaymentContext, refundAmount shared.Money) error"},
 		},
 	},
+
+	// --- Metrics hooks (use *plugin.Context) ---
 	{
 		Name: "contract-change", InterfaceName: "OnContractChangeHook",
 		Methods: []HookMethod{
-			{"OnContractChange", "OnContractChange(ctx *plugin.Context, aggregate *contract.ContractAggregate) error"},
+			{"OnContractChange", "OnContractChange(ctx *plugin.Context, event plugin.ContractChangeEvent) error"},
 		},
 	},
 	{
 		Name: "invoice-issued", InterfaceName: "OnInvoiceIssuedHook",
+		ImportGroups: []string{"invoice"},
 		Methods: []HookMethod{
-			{"OnInvoiceIssued", "OnInvoiceIssued(ctx *plugin.Context, invoice *plugin.InvoiceData) error"},
+			{"OnInvoiceIssued", "OnInvoiceIssued(ctx *plugin.Context, inv *invoice.Invoice) error"},
 		},
 	},
 	{
 		Name: "payment-processed", InterfaceName: "OnPaymentProcessedHook",
+		ImportGroups: []string{"payment"},
 		Methods: []HookMethod{
-			{"OnPaymentProcessed", "OnPaymentProcessed(ctx *plugin.Context, payment *plugin.PaymentData) error"},
+			{"OnPaymentProcessed", "OnPaymentProcessed(ctx *plugin.Context, p *payment.Payment) error"},
 		},
 	},
+
+	// --- Invoice generation hook ---
 	{
 		Name: "invoice-generation", InterfaceName: "InvoiceGenerationHook",
+		ImportGroups: []string{"invoice"},
 		Methods: []HookMethod{
-			{"OnInvoiceGeneration", "OnInvoiceGeneration(ctx *plugin.Context, invoice *plugin.InvoiceData) error"},
+			{"BuildDocument", "BuildDocument(ctx *plugin.Context, inv *invoice.Invoice, doc *plugin.InvoiceDocument) error"},
+			{"AfterRender", "AfterRender(ctx *plugin.Context, doc *plugin.InvoiceDocument, rendered []byte) error"},
+			{"AfterDelivery", "AfterDelivery(ctx *plugin.Context, doc *plugin.InvoiceDocument, result *plugin.DeliveryResult) error"},
 		},
 	},
+
+	// --- Credit note hooks ---
 	{
 		Name: "credit-note-issued", InterfaceName: "OnCreditNoteIssuedHook",
+		ImportGroups: []string{"invoice"},
 		Methods: []HookMethod{
-			{"OnCreditNoteIssued", "OnCreditNoteIssued(ctx *plugin.Context, creditNote *plugin.CreditNoteData) error"},
+			{"OnCreditNoteIssued", "OnCreditNoteIssued(ctx *plugin.Context, creditNote *invoice.CreditNote) error"},
 		},
 	},
 	{
 		Name: "invoice-revised", InterfaceName: "OnInvoiceRevisedHook",
+		ImportGroups: []string{"invoice"},
 		Methods: []HookMethod{
-			{"OnInvoiceRevised", "OnInvoiceRevised(ctx *plugin.Context, revision *plugin.InvoiceRevisionData) error"},
+			{"OnInvoiceRevised", "OnInvoiceRevised(ctx *plugin.Context, original *invoice.Invoice, replacement *invoice.Invoice) error"},
 		},
 	},
 }

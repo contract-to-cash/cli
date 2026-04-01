@@ -2,9 +2,23 @@ package plugin
 
 import (
 	"context"
-{{- if .NeedsContract}}
+{{- if index .NeedsImport "contract"}}
+
 	"github.com/contract-to-cash/core/domain/contract"
 {{- end}}
+{{- if index .NeedsImport "invoice"}}
+
+	"github.com/contract-to-cash/core/domain/invoice"
+{{- end}}
+{{- if index .NeedsImport "payment"}}
+
+	"github.com/contract-to-cash/core/domain/payment"
+{{- end}}
+{{- if index .NeedsImport "shared"}}
+
+	"github.com/contract-to-cash/core/domain/shared"
+{{- end}}
+
 	"github.com/contract-to-cash/core/plugin"
 )
 
@@ -29,14 +43,12 @@ func New{{toCamel .Name}}Plugin() *{{toCamel .Name}}Plugin {
 	}
 }
 
-// Plugin interface implementation.
-
 func (p *{{toCamel .Name}}Plugin) Name() string    { return "{{.Name}}" }
 func (p *{{toCamel .Name}}Plugin) Version() string { return "1.0.0" }
 func (p *{{toCamel .Name}}Plugin) Priority() int   { return p.priority }
 
-func (p *{{toCamel .Name}}Plugin) Initialize(ctx context.Context, cfg plugin.Config) error {
-	if v, ok := cfg["priority"]; ok {
+func (p *{{toCamel .Name}}Plugin) Initialize(ctx context.Context, config plugin.Config) error {
+	if v, ok := config["priority"]; ok {
 		if n, ok := v.(int); ok {
 			p.priority = n
 		}
@@ -47,13 +59,17 @@ func (p *{{toCamel .Name}}Plugin) Initialize(ctx context.Context, cfg plugin.Con
 func (p *{{toCamel .Name}}Plugin) Shutdown(ctx context.Context) error {
 	return nil
 }
-
-// Hook implementations.
 {{range .Hooks}}
 {{range .Methods}}
 func (p *{{toCamel $.Name}}Plugin) {{.Signature}} {
 	// TODO: Implement {{.Name}}.
+	{{- if contains .Signature "shared.Money" }}
+	return shared.NewMoney(0, "JPY"), nil
+	{{- else if contains .Signature "(error)" }}
 	return nil
+	{{- else}}
+	return nil
+	{{- end}}
 }
 {{end}}
 {{- end}}

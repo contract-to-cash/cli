@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 
 	"github.com/contract-to-cash/cli/internal/prompt"
 	"github.com/contract-to-cash/cli/internal/scaffold"
@@ -34,12 +35,24 @@ func init() {
 	rootCmd.AddCommand(initCmd)
 }
 
-var validName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+// validName allows lowercase alphanumeric with hyphens, but not starting/ending with hyphen.
+var validName = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
+
+func validatePort(port string) error {
+	n, err := strconv.Atoi(port)
+	if err != nil {
+		return fmt.Errorf("invalid port %q: must be a number", port)
+	}
+	if n < 1 || n > 65535 {
+		return fmt.Errorf("invalid port %d: must be between 1 and 65535", n)
+	}
+	return nil
+}
 
 func runInit(cmd *cobra.Command, args []string) error {
 	name := args[0]
 	if !validName.MatchString(name) {
-		return fmt.Errorf("invalid service name %q: must be lowercase alphanumeric with hyphens", name)
+		return fmt.Errorf("invalid service name %q: must start with a letter, contain only lowercase alphanumeric and hyphens (e.g. 'my-service')", name)
 	}
 
 	outputDir, err := filepath.Abs(name)
@@ -54,7 +67,10 @@ func runInit(cmd *cobra.Command, args []string) error {
 	var data *scaffold.InitData
 
 	if initNoInteractive {
-		// Non-interactive mode: use flags only
+		if err := validatePort(initPort); err != nil {
+			return err
+		}
+
 		modulePath := initModule
 		if modulePath == "" {
 			modulePath = "github.com/" + name
@@ -71,10 +87,12 @@ func runInit(cmd *cobra.Command, args []string) error {
 			WithDocker:    true,
 		}
 	} else {
-		// Interactive mode
 		answers, err := prompt.RunInitWizard(name)
 		if err != nil {
 			return fmt.Errorf("wizard cancelled: %w", err)
+		}
+		if err := validatePort(answers.Port); err != nil {
+			return err
 		}
 		data = &scaffold.InitData{
 			ServiceName:   name,
@@ -96,7 +114,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	fmt.Printf("\n✅ Done! To get started:\n\n")
+	fmt.Printf("\nDone! To get started:\n\n")
 	fmt.Printf("  cd %s\n", name)
 	fmt.Printf("  go mod tidy\n")
 	fmt.Printf("  make run\n\n")

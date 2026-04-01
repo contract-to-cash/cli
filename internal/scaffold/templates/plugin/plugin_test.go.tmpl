@@ -9,23 +9,31 @@ import (
 
 func TestNew{{toCamel .Name}}Plugin(t *testing.T) {
 	p := New{{toCamel .Name}}Plugin()
-	if p.Name() != "{{.Name}}" {
-		t.Errorf("expected name %q, got %q", "{{.Name}}", p.Name())
+
+	if got := p.Name(); got != "{{.Name}}" {
+		t.Errorf("Name() = %q, want %q", got, "{{.Name}}")
 	}
-	if p.Version() != "1.0.0" {
-		t.Errorf("expected version %q, got %q", "1.0.0", p.Version())
+
+	if got := p.Version(); got != "1.0.0" {
+		t.Errorf("Version() = %q, want %q", got, "1.0.0")
+	}
+
+	if got := p.Priority(); got != plugin.PriorityNormal {
+		t.Errorf("Priority() = %d, want %d", got, plugin.PriorityNormal)
 	}
 }
 
-func TestInitialize(t *testing.T) {
+func Test{{toCamel .Name}}Plugin_Initialize(t *testing.T) {
 	p := New{{toCamel .Name}}Plugin()
+
 	err := p.Initialize(context.Background(), plugin.Config{
 		"priority": plugin.PriorityHigh,
 	})
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf("Initialize() error = %v", err)
 	}
-	if p.Priority() != plugin.PriorityHigh {
-		t.Errorf("expected priority %d, got %d", plugin.PriorityHigh, p.Priority())
+
+	if got := p.Priority(); got != plugin.PriorityHigh {
+		t.Errorf("Priority() after Initialize = %d, want %d", got, plugin.PriorityHigh)
 	}
 }

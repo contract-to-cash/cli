@@ -2,8 +2,8 @@ package infrastructure
 
 import (
 	"github.com/contract-to-cash/core/application/service"
+	"github.com/contract-to-cash/core/domain/balance"
 	"github.com/contract-to-cash/core/domain/shared"
-	"github.com/contract-to-cash/core/eventstore"
 	"github.com/contract-to-cash/core/infrastructure/inmemory"
 	"github.com/contract-to-cash/core/plugin"
 )
@@ -11,7 +11,7 @@ import (
 // Infra holds all infrastructure dependencies.
 type Infra struct {
 	Clock          shared.Clock
-	EventStore     eventstore.Store
+	EventStore     *inmemory.InMemoryEventStore
 	ContractRepo   *inmemory.InMemoryContractRepository
 	InvoiceRepo    *inmemory.InMemoryInvoiceRepository
 	PaymentRepo    *inmemory.InMemoryPaymentRepository
@@ -27,7 +27,7 @@ type Infra struct {
 // Setup creates infrastructure with in-memory implementations.
 // Replace with real implementations (PostgreSQL, etc.) for production.
 func Setup() *Infra {
-	clock := shared.NewRealClock()
+	clock := shared.SystemClock{}
 	es := inmemory.NewInMemoryEventStore(clock)
 
 	contractRepo := inmemory.NewInMemoryContractRepository(es, clock)
@@ -52,7 +52,7 @@ func Setup() *Infra {
 {{- else}}
 		nil, // usageRepo: add if you need usage-based billing
 {{- end}}
-		service.DefaultBalanceConfig(),
+		balance.BalanceConfig{},
 		priceRepo,
 		productRepo,
 		registry,
@@ -61,6 +61,9 @@ func Setup() *Infra {
 		},
 		clock,
 	)
+
+	// Suppress unused variable if BillingService is not yet wired.
+	_ = billingService
 
 	return &Infra{
 		Clock:          clock,

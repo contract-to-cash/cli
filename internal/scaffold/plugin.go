@@ -8,30 +8,31 @@ import (
 
 // PluginData holds template data for the add plugin command.
 type PluginData struct {
-	Name          string
-	Hooks         []HookMeta
-	NeedsContract bool
+	Name         string
+	Hooks        []HookMeta
+	NeedsImport  map[string]bool // "contract", "invoice", "payment", "shared"
 }
 
 // AddPlugin scaffolds a new plugin in the current project.
 func AddPlugin(projectDir string, name string, hookNames []string) error {
 	hooks := make([]HookMeta, 0, len(hookNames))
-	needsContract := false
+	needsImport := make(map[string]bool)
+
 	for _, hn := range hookNames {
 		h := HookByName(hn)
 		if h == nil {
 			return fmt.Errorf("unknown hook %q; valid hooks: %s", hn, strings.Join(HookNames(), ", "))
 		}
 		hooks = append(hooks, *h)
-		if strings.HasPrefix(hn, "contract-") {
-			needsContract = true
+		for _, ig := range h.ImportGroups {
+			needsImport[ig] = true
 		}
 	}
 
 	data := &PluginData{
-		Name:          name,
-		Hooks:         hooks,
-		NeedsContract: needsContract,
+		Name:        name,
+		Hooks:       hooks,
+		NeedsImport: needsImport,
 	}
 
 	pluginDir := filepath.Join(projectDir, "internal", "plugin")

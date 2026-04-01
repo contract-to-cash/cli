@@ -30,39 +30,56 @@ func (g *{{toCamel .Name}}Gateway) SupportedMethods() []port.PaymentMethodType {
 }
 
 func (g *{{toCamel .Name}}Gateway) Charge(ctx context.Context, req *port.ChargeRequest) (*port.ChargeResponse, error) {
+	// TODO: Implement Charge.
 	return nil, fmt.Errorf("{{.Name}}: Charge not implemented")
 }
 
 func (g *{{toCamel .Name}}Gateway) Authorize(ctx context.Context, req *port.AuthorizeRequest) (*port.AuthorizeResponse, error) {
+	// TODO: Implement Authorize.
 	return nil, fmt.Errorf("{{.Name}}: Authorize not implemented")
 }
 
 func (g *{{toCamel .Name}}Gateway) Capture(ctx context.Context, req *port.CaptureRequest) (*port.CaptureResponse, error) {
+	// TODO: Implement Capture.
 	return nil, fmt.Errorf("{{.Name}}: Capture not implemented")
 }
 
-func (g *{{toCamel .Name}}Gateway) Refund(ctx context.Context, req *port.RefundRequest) (*port.RefundResponse, error) {
-	return nil, fmt.Errorf("{{.Name}}: Refund not implemented")
-}
-
 func (g *{{toCamel .Name}}Gateway) Void(ctx context.Context, req *port.VoidRequest) (*port.VoidResponse, error) {
+	// TODO: Implement Void.
 	return nil, fmt.Errorf("{{.Name}}: Void not implemented")
 }
 
-func (g *{{toCamel .Name}}Gateway) GetTransaction(ctx context.Context, transactionID string) (*port.TransactionDetail, error) {
+func (g *{{toCamel .Name}}Gateway) Refund(ctx context.Context, req *port.RefundRequest) (*port.RefundResponse, error) {
+	// TODO: Implement Refund.
+	return nil, fmt.Errorf("{{.Name}}: Refund not implemented")
+}
+
+func (g *{{toCamel .Name}}Gateway) Cancel(ctx context.Context, req *port.CancelRequest) (*port.CancelResponse, error) {
+	// TODO: Implement Cancel.
+	return nil, fmt.Errorf("{{.Name}}: Cancel not implemented")
+}
+
+func (g *{{toCamel .Name}}Gateway) GetTransaction(ctx context.Context, transactionID string) (*port.Transaction, error) {
+	// TODO: Implement GetTransaction.
 	return nil, fmt.Errorf("{{.Name}}: GetTransaction not implemented")
 }
 
-func (g *{{toCamel .Name}}Gateway) SupportsMethod(method port.PaymentMethodType) bool {
-	for _, m := range g.SupportedMethods() {
-		if m == method {
-			return true
-		}
-	}
-	return false
+func (g *{{toCamel .Name}}Gateway) RegisterPaymentMethod(ctx context.Context, req *port.RegisterPaymentMethodRequest) (*port.PaymentMethodDetail, error) {
+	// TODO: Implement RegisterPaymentMethod.
+	return nil, fmt.Errorf("{{.Name}}: RegisterPaymentMethod not implemented")
 }
 
-func (g *{{toCamel .Name}}Gateway) ValidateConfig(ctx context.Context) error {
-	// TODO: Validate gateway configuration.
-	return nil
+func (g *{{toCamel .Name}}Gateway) DeletePaymentMethod(ctx context.Context, paymentMethodID string) error {
+	// TODO: Implement DeletePaymentMethod.
+	return fmt.Errorf("{{.Name}}: DeletePaymentMethod not implemented")
+}
+
+func (g *{{toCamel .Name}}Gateway) GetPaymentMethod(ctx context.Context, paymentMethodID string) (*port.PaymentMethodDetail, error) {
+	// TODO: Implement GetPaymentMethod.
+	return nil, fmt.Errorf("{{.Name}}: GetPaymentMethod not implemented")
+}
+
+func (g *{{toCamel .Name}}Gateway) ListPaymentMethods(ctx context.Context, customerID string) ([]*port.PaymentMethodDetail, error) {
+	// TODO: Implement ListPaymentMethods.
+	return nil, fmt.Errorf("{{.Name}}: ListPaymentMethods not implemented")
 }
