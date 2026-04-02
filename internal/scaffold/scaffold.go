@@ -13,6 +13,11 @@ import (
 	"github.com/contract-to-cash/cli/internal/tpl"
 )
 
+// CompatibleCoreVersion is the contract-to-cash/core version that
+// the current templates are tested against. Bump this when templates
+// are updated to match a new core API.
+const CompatibleCoreVersion = "v0.1.0"
+
 //go:embed templates/*
 var templateFS embed.FS
 

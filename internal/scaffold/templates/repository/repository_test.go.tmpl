@@ -6,7 +6,7 @@ import (
 )
 
 func TestNew{{toCamel .EntityName}}Repository(t *testing.T) {
-	repo := New{{toCamel .EntityName}}Repository()
+	repo := New{{toCamel .EntityName}}Repository[string]()
 	ctx := context.Background()
 
 	err := repo.Save(ctx, "test-1", "data")
@@ -25,5 +25,15 @@ func TestNew{{toCamel .EntityName}}Repository(t *testing.T) {
 	_, err = repo.FindByID(ctx, "nonexistent")
 	if err == nil {
 		t.Error("expected error for nonexistent entity")
+	}
+
+	err = repo.Delete(ctx, "test-1")
+	if err != nil {
+		t.Fatalf("unexpected error on Delete: %v", err)
+	}
+
+	_, err = repo.FindByID(ctx, "test-1")
+	if err == nil {
+		t.Error("expected error after Delete")
 	}
 }

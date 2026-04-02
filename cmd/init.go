@@ -118,5 +118,6 @@ func runInit(cmd *cobra.Command, args []string) error {
 	fmt.Printf("  cd %s\n", name)
 	fmt.Printf("  go mod tidy\n")
 	fmt.Printf("  make run\n\n")
+	fmt.Printf("Templates compatible with contract-to-cash/core %s\n\n", scaffold.CompatibleCoreVersion)
 	return nil
 }

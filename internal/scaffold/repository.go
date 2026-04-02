@@ -8,7 +8,6 @@ import (
 // RepositoryData holds template data for the add repository command.
 type RepositoryData struct {
 	EntityName string
-	EntityType string
 }
 
 // AddRepository scaffolds a new repository implementation.
