@@ -60,7 +60,7 @@ func TestPluginCompilesAgainstCore(t *testing.T) {
 	goBuild(t, dir)
 }
 
-// TestComponentsCompileAgainstCore type-checks generated gateways and
+// TestComponentsCompilesAgainstCore type-checks generated gateways and
 // repositories against core. The gateway's `var _ port.PaymentGateway = ...`
 // conformance only fires at compile time, so this guards against drift in core's
 // PaymentGateway interface. Skipped unless C2C_CORE_PATH is set.

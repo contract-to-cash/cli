@@ -1,9 +1,10 @@
 FROM golang:1.25-alpine AS builder
+RUN apk --no-cache add git
 WORKDIR /app
-# go.sum is optional: a freshly scaffolded project has none until `go mod tidy`.
-COPY go.mod go.sum* ./
-RUN go mod download
 COPY . .
+# A freshly scaffolded project ships without go.sum; tidy resolves and records
+# dependencies so the default (-mod=readonly) build below succeeds.
+RUN go mod tidy
 RUN CGO_ENABLED=0 go build -o /{{.ServiceName}} .
 
 FROM alpine:3.21

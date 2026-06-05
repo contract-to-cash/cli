@@ -29,6 +29,21 @@ func TestInitGoMod_GoDirectiveMatchesCore(t *testing.T) {
 	}
 }
 
+func TestInitData_CoreRequire(t *testing.T) {
+	cases := map[string]string{
+		"":       CompatibleCoreVersion,
+		"latest": CompatibleCoreVersion,
+		"v0.3.0": "v0.3.0",
+		"v1.2.3": "v1.2.3",
+	}
+	for in, want := range cases {
+		d := &InitData{CoreVersion: in}
+		if got := d.CoreRequire(); got != want {
+			t.Errorf("CoreRequire(CoreVersion=%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // TestInitGoMod_NoLatestVersion guards that the core require line never contains
 // the literal "latest", which is not a valid module version and makes every go
 // command fail to parse the generated go.mod.
