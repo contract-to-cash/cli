@@ -8,9 +8,9 @@ import (
 
 // PluginData holds template data for the add plugin command.
 type PluginData struct {
-	Name         string
-	Hooks        []HookMeta
-	NeedsImport  map[string]bool // "contract", "invoice", "payment", "shared"
+	Name        string
+	Hooks       []HookMeta
+	NeedsImport map[string]bool // "contract", "invoice", "payment", "shared"
 }
 
 // AddPlugin scaffolds a new plugin in the current project.

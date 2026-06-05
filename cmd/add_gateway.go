@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	gatewayMethods        string
-	gatewayNoInteractive  bool
+	gatewayMethods       string
+	gatewayNoInteractive bool
 )
 
 var addGatewayCmd = &cobra.Command{

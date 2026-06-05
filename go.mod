@@ -1,6 +1,6 @@
 module github.com/contract-to-cash/cli
 
-go 1.26.1
+go 1.25.8
 
 require (
 	github.com/charmbracelet/huh v1.0.0

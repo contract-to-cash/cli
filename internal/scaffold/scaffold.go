@@ -81,7 +81,7 @@ func ParseGoMod(dir string) (*GoModInfo, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open go.mod: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	info := &GoModInfo{}
 	scanner := bufio.NewScanner(f)
