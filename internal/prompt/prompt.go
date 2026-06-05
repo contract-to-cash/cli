@@ -187,12 +187,14 @@ func RunAddGatewayWizard(name string) (*GatewayAddAnswers, error) {
 		huh.NewGroup(
 			huh.NewMultiSelect[string]().
 				Title("Which payment methods will this gateway support?").
+				// Values must match core's port.PaymentMethodType constants.
 				Options(
 					huh.NewOption("Credit Card", "credit_card"),
+					huh.NewOption("Debit Card", "debit_card"),
 					huh.NewOption("Bank Transfer", "bank_transfer"),
 					huh.NewOption("Convenience Store", "convenience_store"),
-					huh.NewOption("Carrier Billing", "carrier_billing"),
-					huh.NewOption("Wallet", "wallet"),
+					huh.NewOption("QR Code", "qr_code"),
+					huh.NewOption("Carrier", "carrier"),
 				).
 				Value(&a.Methods),
 		),

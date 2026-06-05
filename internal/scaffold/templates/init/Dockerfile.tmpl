@@ -1,6 +1,7 @@
-FROM golang:1.24-alpine AS builder
+FROM golang:1.25-alpine AS builder
 WORKDIR /app
-COPY go.mod go.sum ./
+# go.sum is optional: a freshly scaffolded project has none until `go mod tidy`.
+COPY go.mod go.sum* ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -o /{{.ServiceName}} .

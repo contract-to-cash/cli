@@ -37,6 +37,27 @@ func TestPluginStub_NoReceiverParamCollision(t *testing.T) {
 	}
 }
 
+// TestAddPlugin_DeduplicatesHooks ensures repeating a hook in --hooks does not
+// emit the same method (or interface assertion) twice, which would fail to
+// compile with "method already declared".
+func TestAddPlugin_DeduplicatesHooks(t *testing.T) {
+	_, file := parsePluginFile(t, "dupe", []string{"tax", "tax", "discount", "tax"})
+
+	methods := map[string]int{}
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv == nil {
+			continue
+		}
+		methods[fn.Name.Name]++
+	}
+	for name, n := range methods {
+		if n > 1 {
+			t.Errorf("method %s generated %d times (duplicate hooks not de-duplicated)", name, n)
+		}
+	}
+}
+
 // TestPluginStub_IsGofmtClean ensures generated plugin files are canonical gofmt
 // output.
 func TestPluginStub_IsGofmtClean(t *testing.T) {

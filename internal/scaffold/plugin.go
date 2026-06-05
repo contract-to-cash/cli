@@ -17,12 +17,17 @@ type PluginData struct {
 func AddPlugin(projectDir string, name string, hookNames []string) error {
 	hooks := make([]HookMeta, 0, len(hookNames))
 	needsImport := make(map[string]bool)
+	seen := make(map[string]bool)
 
 	for _, hn := range hookNames {
 		h := HookByName(hn)
 		if h == nil {
 			return fmt.Errorf("unknown hook %q; valid hooks: %s", hn, strings.Join(HookNames(), ", "))
 		}
+		if seen[h.Name] {
+			continue // a hook repeated in --hooks must not emit duplicate methods
+		}
+		seen[h.Name] = true
 		hooks = append(hooks, *h)
 		for _, ig := range h.ImportGroups {
 			needsImport[ig] = true

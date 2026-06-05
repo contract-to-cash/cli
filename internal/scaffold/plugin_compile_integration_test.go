@@ -60,6 +60,30 @@ func TestPluginCompilesAgainstCore(t *testing.T) {
 	goBuild(t, dir)
 }
 
+// TestComponentsCompileAgainstCore type-checks generated gateways and
+// repositories against core. The gateway's `var _ port.PaymentGateway = ...`
+// conformance only fires at compile time, so this guards against drift in core's
+// PaymentGateway interface. Skipped unless C2C_CORE_PATH is set.
+func TestComponentsCompilesAgainstCore(t *testing.T) {
+	abs := corePathOrSkip(t)
+
+	dir := t.TempDir()
+	gomod := "module example.com/components\n\ngo 1.25.8\n\n" +
+		"require github.com/contract-to-cash/core v0.0.0\n\n" +
+		"replace github.com/contract-to-cash/core => " + abs + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := AddGateway(dir, "acme", []string{"credit_card", "bank_transfer"}); err != nil {
+		t.Fatalf("AddGateway returned error: %v", err)
+	}
+	if err := AddRepository(dir, "customer"); err != nil {
+		t.Fatalf("AddRepository returned error: %v", err)
+	}
+	goBuild(t, dir)
+}
+
 // TestInitCompilesAgainstCore scaffolds full service projects and type-checks the
 // generated infrastructure wiring (service.NewBillingService, inmemory repos) and
 // every selected plugin against a real core checkout. Skipped unless C2C_CORE_PATH
@@ -87,6 +111,33 @@ func TestInitCompilesAgainstCore(t *testing.T) {
 			PricingModels: []string{"flat", "usage"},
 			Plugins:       []string{"tax", "discount", "contract-lifecycle", "payment-hooks", "metrics", "invoice-lifecycle", "credit-notes"},
 			WithDocker:    true,
+		},
+		"one-time-only": {
+			ServiceName:   "ot-svc",
+			ModulePath:    "example.com/otsvc",
+			CoreModule:    "github.com/contract-to-cash/core",
+			CoreVersion:   "latest",
+			Port:          "8080",
+			ContractTypes: []string{"one-time"},
+			PricingModels: []string{"flat"},
+		},
+		"usage-only": {
+			ServiceName:   "uo-svc",
+			ModulePath:    "example.com/uosvc",
+			CoreModule:    "github.com/contract-to-cash/core",
+			CoreVersion:   "latest",
+			Port:          "8080",
+			ContractTypes: []string{"usage-based"},
+			PricingModels: []string{"usage"},
+		},
+		"empty-contract-types": {
+			ServiceName:   "e-svc",
+			ModulePath:    "example.com/esvc",
+			CoreModule:    "github.com/contract-to-cash/core",
+			CoreVersion:   "latest",
+			Port:          "8080",
+			ContractTypes: []string{},
+			PricingModels: []string{},
 		},
 	}
 

@@ -39,9 +39,6 @@ func runAddGateway(cmd *cobra.Command, args []string) error {
 	if gatewayMethods != "" {
 		// Non-interactive
 		methods = strings.Split(gatewayMethods, ",")
-		for i := range methods {
-			methods[i] = strings.TrimSpace(methods[i])
-		}
 	} else if gatewayNoInteractive {
 		methods = []string{"credit_card"}
 	} else {
@@ -53,10 +50,27 @@ func runAddGateway(cmd *cobra.Command, args []string) error {
 		methods = answers.Methods
 	}
 
+	methods = normalizeMethods(methods)
 	if len(methods) == 0 {
 		return fmt.Errorf("no payment methods selected")
 	}
 
 	fmt.Printf("Adding gateway %s with methods: %s\n\n", name, strings.Join(methods, ", "))
 	return scaffold.AddGateway(".", name, methods)
+}
+
+// normalizeMethods trims, drops empty entries, and de-duplicates payment methods
+// while preserving order.
+func normalizeMethods(methods []string) []string {
+	seen := make(map[string]bool)
+	out := make([]string, 0, len(methods))
+	for _, m := range methods {
+		m = strings.TrimSpace(m)
+		if m == "" || seen[m] {
+			continue
+		}
+		seen[m] = true
+		out = append(out, m)
+	}
+	return out
 }
