@@ -1,9 +1,11 @@
 package scaffold
 
+import "strings"
+
 // HookMeta describes a plugin hook interface.
 type HookMeta struct {
-	Name          string // CLI name, e.g. "discount"
-	InterfaceName string // Go interface, e.g. "DiscountHook"
+	Name          string   // CLI name, e.g. "discount"
+	InterfaceName string   // Go interface, e.g. "DiscountHook"
 	ImportGroups  []string // additional import groups: "contract", "invoice", "payment", "shared"
 	Methods       []HookMethod
 }
@@ -12,6 +14,37 @@ type HookMeta struct {
 type HookMethod struct {
 	Name      string
 	Signature string // Full method signature (without receiver)
+}
+
+// ReturnsMoney reports whether the method's result list contains shared.Money.
+// It inspects only the return clause, so a shared.Money *parameter* (as on
+// BeforeCharge or OnRefund, which return only error) is not mistaken for a
+// shared.Money result.
+func (m HookMethod) ReturnsMoney() bool {
+	return strings.Contains(returnClause(m.Signature), "shared.Money")
+}
+
+// returnClause returns the portion of a method signature after the parameter
+// list, i.e. its result types. For "Foo(a, b) (X, error)" it returns
+// " (X, error)"; for "Foo(a) error" it returns " error".
+func returnClause(sig string) string {
+	start := strings.IndexByte(sig, '(')
+	if start < 0 {
+		return ""
+	}
+	depth := 0
+	for i := start; i < len(sig); i++ {
+		switch sig[i] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return sig[i+1:]
+			}
+		}
+	}
+	return ""
 }
 
 // AllHooks is the registry of all known hooks from contract-to-cash/core.
