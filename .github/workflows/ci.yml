@@ -39,6 +39,30 @@ jobs:
           name: coverage
           path: coverage.out
 
+  generated-compiles:
+    name: Generated code compiles against core
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out contract-to-cash/core
+        uses: actions/checkout@v4
+        with:
+          repository: contract-to-cash/core
+          path: _core
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Generates plugins and full init projects, wires them to the core checkout
+      # via a replace directive, and type-checks the output with `go build`.
+      - name: Compile generated output against core
+        env:
+          C2C_CORE_PATH: ${{ github.workspace }}/_core
+        run: go test ./internal/scaffold/ -run CompilesAgainstCore -count=1 -v
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

@@ -19,6 +19,17 @@ type InitData struct {
 	WithDocker    bool
 }
 
+// CoreRequire returns the version to pin contract-to-cash/core to in the
+// generated go.mod. "latest" is not a valid module version (it makes every go
+// command fail to parse go.mod), so an empty or "latest" value falls back to the
+// templates' known-compatible pinned version.
+func (d *InitData) CoreRequire() string {
+	if d.CoreVersion == "" || d.CoreVersion == "latest" {
+		return CompatibleCoreVersion
+	}
+	return d.CoreVersion
+}
+
 // HasContractType checks if a contract type was selected.
 func (d *InitData) HasContractType(t string) bool {
 	for _, ct := range d.ContractTypes {

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"go/format"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,10 +61,19 @@ func WriteFile(outputPath string, content []byte, force bool) error {
 }
 
 // RenderAndWrite renders a template and writes the result to outputPath.
+// Generated Go files are run through gofmt so the output is always canonical,
+// independent of template whitespace.
 func RenderAndWrite(tmplPath, outputPath string, data any, force bool) error {
 	content, err := Render(tmplPath, data)
 	if err != nil {
 		return err
+	}
+	if strings.HasSuffix(outputPath, ".go") {
+		formatted, ferr := format.Source(content)
+		if ferr != nil {
+			return fmt.Errorf("gofmt %s: %w", outputPath, ferr)
+		}
+		content = formatted
 	}
 	return WriteFile(outputPath, content, force)
 }
