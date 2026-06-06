@@ -1,0 +1,14 @@
+FROM golang:1.25-alpine AS builder
+RUN apk --no-cache add git
+WORKDIR /app
+COPY . .
+# A freshly scaffolded project ships without go.sum; tidy resolves and records
+# dependencies so the default (-mod=readonly) build below succeeds.
+RUN go mod tidy
+RUN CGO_ENABLED=0 go build -o /{{.ServiceName}} .
+
+FROM alpine:3.21
+RUN apk --no-cache add ca-certificates
+COPY --from=builder /{{.ServiceName}} /usr/local/bin/{{.ServiceName}}
+EXPOSE {{.Port}}
+ENTRYPOINT ["{{.ServiceName}}", "serve"]

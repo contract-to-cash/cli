@@ -1,0 +1,39 @@
+package plugin
+
+import (
+	"context"
+	"testing"
+
+	"github.com/contract-to-cash/core/plugin"
+)
+
+func TestNew{{toCamel .Name}}Plugin(t *testing.T) {
+	p := New{{toCamel .Name}}Plugin()
+
+	if got := p.Name(); got != "{{.Name}}" {
+		t.Errorf("Name() = %q, want %q", got, "{{.Name}}")
+	}
+
+	if got := p.Version(); got != "1.0.0" {
+		t.Errorf("Version() = %q, want %q", got, "1.0.0")
+	}
+
+	if got := p.Priority(); got != plugin.PriorityNormal {
+		t.Errorf("Priority() = %d, want %d", got, plugin.PriorityNormal)
+	}
+}
+
+func Test{{toCamel .Name}}Plugin_Initialize(t *testing.T) {
+	p := New{{toCamel .Name}}Plugin()
+
+	err := p.Initialize(context.Background(), plugin.Config{
+		"priority": plugin.PriorityHigh,
+	})
+	if err != nil {
+		t.Fatalf("Initialize() error = %v", err)
+	}
+
+	if got := p.Priority(); got != plugin.PriorityHigh {
+		t.Errorf("Priority() after Initialize = %d, want %d", got, plugin.PriorityHigh)
+	}
+}

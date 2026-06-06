@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Build
+        run: go build ./...
+
+      - name: Run tests with race detector
+        run: go test ./... -race -count=1 -coverprofile=coverage.out
+
+      - name: Print coverage summary
+        run: go tool cover -func=coverage.out | tail -1
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.out
+
+  generated-compiles:
+    name: Generated code compiles against core
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Best effort: contract-to-cash/core is a separate repo. The default
+      # GITHUB_TOKEN cannot read it unless it is public or a read-scoped token is
+      # provided via the CORE_REPO_TOKEN secret. If the checkout fails (or core is
+      # unpublished/inaccessible) the compile step is skipped with a warning rather
+      # than failing the build.
+      - name: Check out contract-to-cash/core
+        id: core
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: contract-to-cash/core
+          path: _core
+          token: ${{ secrets.CORE_REPO_TOKEN || github.token }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Generates plugins and full init projects, wires them to the core checkout
+      # via a replace directive, and type-checks the output with `go build`.
+      - name: Compile generated output against core
+        if: steps.core.outcome == 'success'
+        env:
+          C2C_CORE_PATH: ${{ github.workspace }}/_core
+        run: go test ./internal/scaffold/ -run CompilesAgainstCore -count=1 -v
+
+      - name: Note when core is unavailable
+        if: steps.core.outcome != 'success'
+        run: |
+          echo "::warning::Skipped compile-against-core: contract-to-cash/core is not accessible to this workflow. Add a read-scoped CORE_REPO_TOKEN secret (or make core public) to enable this guard."
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Files not formatted:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest

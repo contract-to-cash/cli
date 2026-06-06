@@ -1,0 +1,15 @@
+package infrastructure
+
+import (
+	"testing"
+)
+
+func TestNew{{toCamel .Name}}Gateway(t *testing.T) {
+	g := New{{toCamel .Name}}Gateway()
+	if g.ID() != "{{.Name}}" {
+		t.Errorf("expected ID %q, got %q", "{{.Name}}", g.ID())
+	}
+	if len(g.SupportedMethods()) == 0 {
+		t.Error("expected at least one supported method")
+	}
+}

@@ -1,0 +1,73 @@
+package plugin
+
+import (
+	"context"
+{{- if index .NeedsImport "contract"}}
+
+	"github.com/contract-to-cash/core/domain/contract"
+{{- end}}
+{{- if index .NeedsImport "invoice"}}
+
+	"github.com/contract-to-cash/core/domain/invoice"
+{{- end}}
+{{- if index .NeedsImport "payment"}}
+
+	"github.com/contract-to-cash/core/domain/payment"
+{{- end}}
+{{- if index .NeedsImport "shared"}}
+
+	"github.com/contract-to-cash/core/domain/shared"
+{{- end}}
+
+	"github.com/contract-to-cash/core/plugin"
+)
+
+// {{toCamel .Name}}Plugin implements the following hooks:
+{{- range .Hooks}}
+// - plugin.{{.InterfaceName}}
+{{- end}}
+type {{toCamel .Name}}Plugin struct {
+	priority int
+}
+
+// Compile-time interface checks.
+var _ plugin.Plugin = (*{{toCamel .Name}}Plugin)(nil)
+{{- range .Hooks}}
+var _ plugin.{{.InterfaceName}} = (*{{toCamel $.Name}}Plugin)(nil)
+{{- end}}
+
+// New{{toCamel .Name}}Plugin creates a new {{toCamel .Name}}Plugin.
+func New{{toCamel .Name}}Plugin() *{{toCamel .Name}}Plugin {
+	return &{{toCamel .Name}}Plugin{
+		priority: plugin.PriorityNormal,
+	}
+}
+
+func (p *{{toCamel .Name}}Plugin) Name() string    { return "{{.Name}}" }
+func (p *{{toCamel .Name}}Plugin) Version() string { return "1.0.0" }
+func (p *{{toCamel .Name}}Plugin) Priority() int   { return p.priority }
+
+func (p *{{toCamel .Name}}Plugin) Initialize(ctx context.Context, config plugin.Config) error {
+	if v, ok := config["priority"]; ok {
+		if n, ok := v.(int); ok {
+			p.priority = n
+		}
+	}
+	return nil
+}
+
+func (p *{{toCamel .Name}}Plugin) Shutdown(ctx context.Context) error {
+	return nil
+}
+{{range .Hooks}}
+{{range .Methods}}
+func (p *{{toCamel $.Name}}Plugin) {{.Signature}} {
+	// TODO: Implement {{.Name}}.
+	{{- if .ReturnsMoney}}
+	return shared.Zero(shared.CurrencyJPY), nil
+	{{- else}}
+	return nil
+	{{- end}}
+}
+{{end}}
+{{- end}}

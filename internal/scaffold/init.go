@@ -1,0 +1,150 @@
+package scaffold
+
+import (
+	"fmt"
+	"path/filepath"
+)
+
+// InitData holds template data for the init command.
+type InitData struct {
+	ServiceName   string
+	ModulePath    string
+	CoreModule    string
+	CoreVersion   string
+	Port          string
+	ContractTypes []string // "subscription", "usage-based", "one-time"
+	BillingCycles []string // "monthly", "yearly", "weekly", "daily"
+	PricingModels []string // "flat", "usage", "tiered-graduated", "tiered-volume"
+	Plugins       []string // plugin group keys from prompt
+	WithDocker    bool
+}
+
+// CoreRequire returns the version to pin contract-to-cash/core to in the
+// generated go.mod. "latest" is not a valid module version (it makes every go
+// command fail to parse go.mod), so an empty or "latest" value falls back to the
+// templates' known-compatible pinned version.
+func (d *InitData) CoreRequire() string {
+	if d.CoreVersion == "" || d.CoreVersion == "latest" {
+		return CompatibleCoreVersion
+	}
+	return d.CoreVersion
+}
+
+// HasContractType checks if a contract type was selected.
+func (d *InitData) HasContractType(t string) bool {
+	for _, ct := range d.ContractTypes {
+		if ct == t {
+			return true
+		}
+	}
+	return false
+}
+
+// HasPricingModel checks if a pricing model was selected.
+func (d *InitData) HasPricingModel(m string) bool {
+	for _, pm := range d.PricingModels {
+		if pm == m {
+			return true
+		}
+	}
+	return false
+}
+
+// HasPlugin checks if a plugin group was selected.
+func (d *InitData) HasPlugin(p string) bool {
+	for _, pl := range d.Plugins {
+		if pl == p {
+			return true
+		}
+	}
+	return false
+}
+
+type initFile struct {
+	tmpl      string // template path relative to templates/
+	output    string // output path relative to project root
+	condition func(*InitData) bool
+}
+
+var initFiles = []initFile{
+	{"templates/init/go.mod.tmpl", "go.mod", nil},
+	{"templates/init/main.go.tmpl", "main.go", nil},
+	{"templates/init/cmd_root.go.tmpl", "cmd/root.go", nil},
+	{"templates/init/cmd_serve.go.tmpl", "cmd/serve.go", nil},
+	{"templates/init/config.go.tmpl", "internal/config/config.go", nil},
+	{"templates/init/handler.go.tmpl", "internal/handler/handler.go", nil},
+	{"templates/init/infrastructure.go.tmpl", "internal/infrastructure/setup.go", nil},
+	{"templates/init/Makefile.tmpl", "Makefile", nil},
+	{"templates/init/Dockerfile.tmpl", "Dockerfile", func(d *InitData) bool { return d.WithDocker }},
+	{"templates/init/gitignore.tmpl", ".gitignore", nil},
+	{"templates/init/README.md.tmpl", "README.md", nil},
+}
+
+// Init scaffolds a new service project.
+func Init(outputDir string, data *InitData) error {
+	for _, f := range initFiles {
+		if f.condition != nil && !f.condition(data) {
+			continue
+		}
+		outPath := filepath.Join(outputDir, f.output)
+		if err := RenderAndWrite(f.tmpl, outPath, data, false); err != nil {
+			return fmt.Errorf("scaffold %s: %w", f.output, err)
+		}
+		fmt.Printf("  created %s\n", f.output)
+	}
+
+	// Generate selected plugins
+	for _, pg := range data.Plugins {
+		hooks := pluginGroupHooks(pg)
+		if len(hooks) > 0 {
+			name := pluginGroupName(pg)
+			if err := AddPlugin(outputDir, name, hooks); err != nil {
+				return fmt.Errorf("scaffold plugin %s: %w", name, err)
+			}
+		}
+	}
+
+	return nil
+}
+
+// pluginGroupHooks maps a plugin group key to its hook names.
+func pluginGroupHooks(group string) []string {
+	switch group {
+	case "tax":
+		return []string{"tax"}
+	case "discount":
+		return []string{"discount"}
+	case "contract-lifecycle":
+		return []string{"contract-activate", "contract-suspend", "contract-resume", "contract-cancel"}
+	case "payment-hooks":
+		return []string{"before-charge", "after-charge", "payment-failed"}
+	case "metrics":
+		return []string{"invoice-issued", "payment-processed", "contract-change"}
+	case "invoice-lifecycle":
+		return []string{"invoice-lifecycle"}
+	case "credit-notes":
+		return []string{"credit-note-issued", "invoice-revised"}
+	}
+	return nil
+}
+
+// pluginGroupName maps a plugin group key to a plugin file name.
+func pluginGroupName(group string) string {
+	switch group {
+	case "tax":
+		return "tax"
+	case "discount":
+		return "discount"
+	case "contract-lifecycle":
+		return "lifecycle"
+	case "payment-hooks":
+		return "payment"
+	case "metrics":
+		return "metrics"
+	case "invoice-lifecycle":
+		return "invoice-lifecycle"
+	case "credit-notes":
+		return "credit-notes"
+	}
+	return group
+}

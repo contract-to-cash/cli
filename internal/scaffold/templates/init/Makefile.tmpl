@@ -1,0 +1,16 @@
+.PHONY: build run test vet tidy
+
+tidy:
+	go mod tidy
+
+build: tidy
+	go build -o {{.ServiceName}} .
+
+run: build
+	./{{.ServiceName}} serve
+
+test:
+	go test ./...
+
+vet:
+	go vet ./...

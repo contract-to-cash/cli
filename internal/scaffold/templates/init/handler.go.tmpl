@@ -1,0 +1,97 @@
+package handler
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"{{.ModulePath}}/internal/infrastructure"
+)
+
+// Handler holds dependencies for HTTP handlers.
+type Handler struct {
+	infra *infrastructure.Infra
+}
+
+// New creates a new Handler.
+func New(infra *infrastructure.Infra) *Handler {
+	return &Handler{infra: infra}
+}
+
+// Router returns the HTTP handler with all routes registered.
+func (h *Handler) Router() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", h.health)
+{{- if .HasContractType "subscription"}}
+	// Subscription contract endpoints
+	mux.HandleFunc("POST /contracts", h.createContract)
+	mux.HandleFunc("POST /contracts/{id}/activate", h.activateContract)
+	mux.HandleFunc("POST /contracts/{id}/cancel", h.cancelContract)
+{{- end}}
+{{- if .HasContractType "one-time"}}
+	// One-time purchase endpoints
+	mux.HandleFunc("POST /purchases", h.createPurchase)
+{{- end}}
+{{- if .HasContractType "usage-based"}}
+	// Usage recording endpoints
+	mux.HandleFunc("POST /usage", h.recordUsage)
+{{- end}}
+	mux.HandleFunc("POST /invoices", h.generateInvoice)
+	mux.HandleFunc("POST /payments", h.processPayment)
+	return mux
+}
+
+func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+}
+
+{{- if .HasContractType "subscription"}}
+
+func (h *Handler) createContract(w http.ResponseWriter, r *http.Request) {
+	// TODO: Implement contract creation.
+	w.WriteHeader(http.StatusNotImplemented)
+	json.NewEncoder(w).Encode(map[string]string{"error": "not implemented"})
+}
+
+func (h *Handler) activateContract(w http.ResponseWriter, r *http.Request) {
+	// TODO: Implement contract activation.
+	w.WriteHeader(http.StatusNotImplemented)
+	json.NewEncoder(w).Encode(map[string]string{"error": "not implemented"})
+}
+
+func (h *Handler) cancelContract(w http.ResponseWriter, r *http.Request) {
+	// TODO: Implement contract cancellation.
+	w.WriteHeader(http.StatusNotImplemented)
+	json.NewEncoder(w).Encode(map[string]string{"error": "not implemented"})
+}
+{{- end}}
+
+{{- if .HasContractType "one-time"}}
+
+func (h *Handler) createPurchase(w http.ResponseWriter, r *http.Request) {
+	// TODO: Implement one-time purchase.
+	w.WriteHeader(http.StatusNotImplemented)
+	json.NewEncoder(w).Encode(map[string]string{"error": "not implemented"})
+}
+{{- end}}
+
+{{- if .HasContractType "usage-based"}}
+
+func (h *Handler) recordUsage(w http.ResponseWriter, r *http.Request) {
+	// TODO: Implement usage recording.
+	w.WriteHeader(http.StatusNotImplemented)
+	json.NewEncoder(w).Encode(map[string]string{"error": "not implemented"})
+}
+{{- end}}
+
+func (h *Handler) generateInvoice(w http.ResponseWriter, r *http.Request) {
+	// TODO: Implement invoice generation using BillingService.
+	w.WriteHeader(http.StatusNotImplemented)
+	json.NewEncoder(w).Encode(map[string]string{"error": "not implemented"})
+}
+
+func (h *Handler) processPayment(w http.ResponseWriter, r *http.Request) {
+	// TODO: Implement payment processing using PaymentService.
+	w.WriteHeader(http.StatusNotImplemented)
+	json.NewEncoder(w).Encode(map[string]string{"error": "not implemented"})
+}
