@@ -61,8 +61,29 @@ func TestInitGoMod_CorePathReplace(t *testing.T) {
 		t.Fatalf("Render failed: %v", err)
 	}
 	got := string(out)
-	if !strings.Contains(got, "replace github.com/contract-to-cash/core => /opt/src/core") {
+	if !strings.Contains(got, `replace github.com/contract-to-cash/core => "/opt/src/core"`) {
 		t.Errorf("go.mod should contain a replace directive for CorePath; got:\n%s", got)
+	}
+}
+
+// TestInitGoMod_CorePathReplaceQuoting guards that the replace path is always
+// emitted as a quoted go.mod string token. An unquoted path containing a space
+// splits into two tokens and the generated go.mod silently fails to parse.
+func TestInitGoMod_CorePathReplaceQuoting(t *testing.T) {
+	data := &InitData{
+		ServiceName: "svc",
+		ModulePath:  "github.com/example/svc",
+		CoreModule:  "github.com/contract-to-cash/core",
+		CoreVersion: "latest",
+		CorePath:    "/opt/src/my core/check out",
+	}
+	out, err := Render("templates/init/go.mod.tmpl", data)
+	if err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
+	got := string(out)
+	if !strings.Contains(got, `replace github.com/contract-to-cash/core => "/opt/src/my core/check out"`) {
+		t.Errorf("go.mod should quote the replace path so paths with spaces stay a single token; got:\n%s", got)
 	}
 }
 

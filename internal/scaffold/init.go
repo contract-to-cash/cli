@@ -3,6 +3,7 @@ package scaffold
 import (
 	"fmt"
 	"path/filepath"
+	"strconv"
 )
 
 // InitData holds template data for the init command.
@@ -30,6 +31,15 @@ func (d *InitData) CoreRequire() string {
 		return CompatibleCoreVersion
 	}
 	return d.CoreVersion
+}
+
+// CorePathQuoted returns CorePath as a double-quoted go.mod string token.
+// An unquoted path containing a space silently splits into two tokens and the
+// generated go.mod no longer parses. The modfile parser unquotes string
+// tokens with Go string syntax (strconv.Unquote), so strconv.Quote produces
+// exactly the right escaping for any path (spaces, quotes, backslashes, ...).
+func (d *InitData) CorePathQuoted() string {
+	return strconv.Quote(d.CorePath)
 }
 
 // HasContractType checks if a contract type was selected.

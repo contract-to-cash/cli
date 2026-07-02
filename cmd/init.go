@@ -33,7 +33,7 @@ func init() {
 	initCmd.Flags().StringVarP(&initModule, "module", "m", "", "Go module path (default: github.com/<service-name>)")
 	initCmd.Flags().StringVar(&initCoreVersion, "core-version", "latest", "Core library version")
 	initCmd.Flags().StringVar(&initCorePath, "core-path", "", "Path to a local contract-to-cash/core checkout; writes a replace directive into the generated go.mod (fallback: C2C_CORE_PATH env var)")
-	initCmd.Flags().StringVar(&initCurrency, "currency", scaffold.DefaultCurrency, "Currency for generated code (JPY, USD, EUR)")
+	initCmd.Flags().StringVar(&initCurrency, "currency", scaffold.DefaultCurrency, "Currency for generated plugin code (JPY, USD, EUR); only used when plugins are selected in the wizard")
 	initCmd.Flags().StringVar(&initPort, "port", "8080", "Default HTTP server port")
 	initCmd.Flags().BoolVar(&initNoInteractive, "no-interactive", false, "Skip interactive prompts")
 	rootCmd.AddCommand(initCmd)
@@ -131,7 +131,15 @@ func runInit(cmd *cobra.Command, args []string) error {
 			WithDocker:    true,
 		}
 	} else {
-		answers, err := prompt.RunInitWizard(name, initCorePath, initCurrency)
+		// Normalize the --currency flag before entering the wizard: huh's
+		// Select only pre-selects on an exact match, so a lowercase or
+		// unsupported value would otherwise silently fall back to the first
+		// option (JPY) instead of failing like the non-interactive path.
+		currencyDefault, err := scaffold.NormalizeCurrency(initCurrency)
+		if err != nil {
+			return err
+		}
+		answers, err := prompt.RunInitWizard(name, initCorePath, currencyDefault)
 		if err != nil {
 			return fmt.Errorf("wizard cancelled: %w", err)
 		}

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -70,21 +71,51 @@ func TestInitCmd_CorePathFlag(t *testing.T) {
 		t.Fatalf("init returned error: %v", err)
 	}
 	gomod := mustReadFile(t, filepath.Join("my-svc", "go.mod"))
-	if !strings.Contains(gomod, "replace github.com/contract-to-cash/core => "+core) {
+	if !strings.Contains(gomod, `replace github.com/contract-to-cash/core => "`+core+`"`) {
 		t.Errorf("go.mod should contain a replace directive to %s; got:\n%s", core, gomod)
+	}
+}
+
+// TestInitCmd_CorePathWithSpaces guards that a core checkout path containing
+// spaces still yields a go.mod the toolchain can parse: an unquoted replace
+// path splits into two tokens and silently corrupts the generated module.
+func TestInitCmd_CorePathWithSpaces(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go toolchain not available")
+	}
+	core := fakeCoreCheckoutIn(t, filepath.Join(t.TempDir(), "core check out"))
+	t.Chdir(t.TempDir())
+
+	if err := runCLI(t, "init", "my-svc", "--no-interactive", "--core-path", core); err != nil {
+		t.Fatalf("init returned error: %v", err)
+	}
+
+	gomod := mustReadFile(t, filepath.Join("my-svc", "go.mod"))
+	if !strings.Contains(gomod, `replace github.com/contract-to-cash/core => "`+core+`"`) {
+		t.Errorf("go.mod should contain a quoted replace directive to %s; got:\n%s", core, gomod)
+	}
+
+	// The real assertion: the generated go.mod must parse with the go toolchain.
+	cmd := exec.Command("go", "mod", "edit", "-json")
+	cmd.Dir = "my-svc"
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("generated go.mod does not parse (go mod edit -json): %v\n%s\ngo.mod:\n%s", err, out, gomod)
+	}
+	if !strings.Contains(string(out), core) {
+		t.Errorf("parsed go.mod should resolve the replace path to %s; got:\n%s", core, out)
 	}
 }
 
 func TestInitCmd_CorePathFromEnv(t *testing.T) {
 	core := fakeCoreCheckout(t)
-	t.Setenv("C2C_CORE_PATH", core)
 	t.Chdir(t.TempDir())
 
-	if err := runCLI(t, "init", "my-svc", "--no-interactive"); err != nil {
+	if err := runCLIWithCoreEnv(t, core, "init", "my-svc", "--no-interactive"); err != nil {
 		t.Fatalf("init returned error: %v", err)
 	}
 	gomod := mustReadFile(t, filepath.Join("my-svc", "go.mod"))
-	if !strings.Contains(gomod, "replace github.com/contract-to-cash/core => "+core) {
+	if !strings.Contains(gomod, `replace github.com/contract-to-cash/core => "`+core+`"`) {
 		t.Errorf("go.mod should contain a replace directive from C2C_CORE_PATH; got:\n%s", gomod)
 	}
 }
@@ -143,6 +174,24 @@ func TestInitCmd_InvalidCurrency(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "GBP") {
 		t.Errorf("error should mention the rejected currency; got: %v", err)
+	}
+}
+
+// TestInitCmd_InteractiveInvalidCurrency guards that an unsupported --currency
+// is rejected before the interactive wizard starts. huh's Select pre-selects
+// only on an exact match, so without upfront normalization an invalid value
+// would silently fall back to JPY instead of erroring like the
+// non-interactive path.
+func TestInitCmd_InteractiveInvalidCurrency(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	// No --no-interactive: the currency check must fire before the wizard.
+	err := runCLI(t, "init", "my-svc", "--currency", "GBP")
+	if err == nil {
+		t.Fatal("expected error for unsupported currency in interactive mode")
+	}
+	if !strings.Contains(err.Error(), "GBP") {
+		t.Errorf("error should come from currency validation (mentioning GBP), not the wizard; got: %v", err)
 	}
 }
 
