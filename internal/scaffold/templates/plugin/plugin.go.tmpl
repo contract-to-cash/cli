@@ -64,7 +64,7 @@ func (p *{{toCamel .Name}}Plugin) Shutdown(ctx context.Context) error {
 func (p *{{toCamel $.Name}}Plugin) {{.Signature}} {
 	// TODO: Implement {{.Name}}.
 	{{- if .ReturnsMoney}}
-	return shared.Zero(shared.CurrencyJPY), nil
+	return shared.Zero(shared.Currency{{$.Currency}}), nil
 	{{- else}}
 	return nil
 	{{- end}}

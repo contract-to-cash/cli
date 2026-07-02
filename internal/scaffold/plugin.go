@@ -10,11 +10,21 @@ import (
 type PluginData struct {
 	Name        string
 	Hooks       []HookMeta
+	Currency    string          // shared.Currency constant suffix, e.g. "JPY"
 	NeedsImport map[string]bool // "contract", "invoice", "payment", "shared"
 }
 
+// PluginOption customizes AddPlugin output.
+type PluginOption func(*PluginData)
+
+// WithPluginCurrency sets the currency used in generated money-returning hook
+// stubs. Empty falls back to DefaultCurrency.
+func WithPluginCurrency(currency string) PluginOption {
+	return func(d *PluginData) { d.Currency = currency }
+}
+
 // AddPlugin scaffolds a new plugin in the current project.
-func AddPlugin(projectDir string, name string, hookNames []string) error {
+func AddPlugin(projectDir string, name string, hookNames []string, opts ...PluginOption) error {
 	hooks := make([]HookMeta, 0, len(hookNames))
 	needsImport := make(map[string]bool)
 	seen := make(map[string]bool)
@@ -39,6 +49,14 @@ func AddPlugin(projectDir string, name string, hookNames []string) error {
 		Hooks:       hooks,
 		NeedsImport: needsImport,
 	}
+	for _, opt := range opts {
+		opt(data)
+	}
+	currency, err := NormalizeCurrency(data.Currency)
+	if err != nil {
+		return err
+	}
+	data.Currency = currency
 
 	pluginDir := filepath.Join(projectDir, "internal", "plugin")
 

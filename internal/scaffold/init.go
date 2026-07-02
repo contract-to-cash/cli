@@ -11,6 +11,7 @@ type InitData struct {
 	ModulePath    string
 	CoreModule    string
 	CoreVersion   string
+	Currency      string // currency code for generated code (e.g. "JPY"); defaults to JPY when empty
 	Port          string
 	ContractTypes []string // "subscription", "usage-based", "one-time"
 	BillingCycles []string // "monthly", "yearly", "weekly", "daily"
@@ -98,7 +99,7 @@ func Init(outputDir string, data *InitData) error {
 		hooks := pluginGroupHooks(pg)
 		if len(hooks) > 0 {
 			name := pluginGroupName(pg)
-			if err := AddPlugin(outputDir, name, hooks); err != nil {
+			if err := AddPlugin(outputDir, name, hooks, WithPluginCurrency(data.Currency)); err != nil {
 				return fmt.Errorf("scaffold plugin %s: %w", name, err)
 			}
 		}
