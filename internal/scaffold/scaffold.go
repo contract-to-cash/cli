@@ -100,7 +100,7 @@ func ParseGoMod(dir string) (*GoModInfo, error) {
 		if strings.HasPrefix(line, "module ") {
 			info.ModulePath = strings.TrimPrefix(line, "module ")
 		}
-		if strings.Contains(line, "contract-to-cash/core") || strings.Contains(line, "Contract-Billing-Core") {
+		if strings.Contains(line, "contract-to-cash/core") {
 			fields := strings.Fields(line)
 			if len(fields) >= 1 {
 				info.CoreModule = fields[0]

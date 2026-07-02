@@ -101,30 +101,6 @@ require (
 	}
 }
 
-func TestParseGoMod_ContractBillingCore(t *testing.T) {
-	dir := t.TempDir()
-	gomod := `module github.com/example/svc
-
-go 1.22.0
-
-require (
-	github.com/foo/Contract-Billing-Core v1.0.0
-)
-`
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	info, err := ParseGoMod(dir)
-	if err != nil {
-		t.Fatalf("ParseGoMod failed: %v", err)
-	}
-
-	if info.CoreModule != "github.com/foo/Contract-Billing-Core" {
-		t.Errorf("CoreModule = %q, want %q", info.CoreModule, "github.com/foo/Contract-Billing-Core")
-	}
-}
-
 func TestParseGoMod_MissingFile(t *testing.T) {
 	dir := t.TempDir()
 
