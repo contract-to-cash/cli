@@ -1,9 +1,7 @@
 package scaffold
 
 import (
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -51,10 +49,13 @@ func TestInitDockerCompilesAgainstCore(t *testing.T) {
 
 	dir := t.TempDir()
 	data := &InitData{
-		ServiceName:   "docker-svc",
-		ModulePath:    "example.com/dockersvc",
-		CoreModule:    "github.com/contract-to-cash/core",
-		CoreVersion:   "latest",
+		ServiceName: "docker-svc",
+		ModulePath:  "example.com/dockersvc",
+		CoreModule:  "github.com/contract-to-cash/core",
+		CoreVersion: "latest",
+		// core has no published tags; CorePath emits the replace directive a
+		// real user would get from `c2c init --core-path`.
+		CorePath:      abs,
 		Port:          "8080",
 		ContractTypes: []string{"subscription"},
 		PricingModels: []string{"flat"},
@@ -62,18 +63,6 @@ func TestInitDockerCompilesAgainstCore(t *testing.T) {
 	}
 	if err := Init(dir, data); err != nil {
 		t.Fatalf("Init returned error: %v", err)
-	}
-	// core has no published tags; resolve it locally like the test harness does.
-	gomodPath := filepath.Join(dir, "go.mod")
-	f, err := os.OpenFile(gomodPath, os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.WriteString("\nreplace github.com/contract-to-cash/core => " + abs + "\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
 	}
 
 	// Mirror the Dockerfile builder: `go mod tidy` then a default (-mod=readonly)

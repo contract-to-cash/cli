@@ -6,3 +6,9 @@ require (
 	github.com/contract-to-cash/core {{.CoreRequire}}
 	github.com/spf13/cobra v1.10.2
 )
+{{- if .CorePath}}
+
+// contract-to-cash/core has no published version tags yet, so the module is
+// resolved from a local checkout.
+replace github.com/contract-to-cash/core => {{.CorePath}}
+{{- end}}

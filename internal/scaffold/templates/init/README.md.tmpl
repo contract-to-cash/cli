@@ -4,6 +4,23 @@ A service built on [contract-to-cash/core](https://github.com/contract-to-cash/c
 
 ## Quick Start
 
+{{- if .CorePath}}
+
+> **Note**: `contract-to-cash/core` has no published version tags yet, so this
+> project resolves it from a local checkout via a `replace` directive in
+> `go.mod` (`{{.CorePath}}`). Update that path if you move the core checkout.
+{{- else}}
+
+> **Note**: `contract-to-cash/core` has no published version tags yet, so
+> `go mod tidy` / `make run` will fail out of the box. Either re-run
+> `c2c init` with `--core-path /path/to/core` (a local core checkout), or add
+> the following line to `go.mod` manually:
+>
+> ```
+> replace github.com/contract-to-cash/core => /path/to/core
+> ```
+{{- end}}
+
 ```bash
 make run
 ```

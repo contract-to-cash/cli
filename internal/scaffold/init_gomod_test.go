@@ -44,6 +44,46 @@ func TestInitData_CoreRequire(t *testing.T) {
 	}
 }
 
+// TestInitGoMod_CorePathReplace guards the --core-path behavior: when a local
+// core checkout is provided, the generated go.mod must contain a replace
+// directive pointing at it (core has no published version tags, so without the
+// replace every go command on the fresh project fails with "unknown revision").
+func TestInitGoMod_CorePathReplace(t *testing.T) {
+	data := &InitData{
+		ServiceName: "svc",
+		ModulePath:  "github.com/example/svc",
+		CoreModule:  "github.com/contract-to-cash/core",
+		CoreVersion: "latest",
+		CorePath:    "/opt/src/core",
+	}
+	out, err := Render("templates/init/go.mod.tmpl", data)
+	if err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
+	got := string(out)
+	if !strings.Contains(got, "replace github.com/contract-to-cash/core => /opt/src/core") {
+		t.Errorf("go.mod should contain a replace directive for CorePath; got:\n%s", got)
+	}
+}
+
+// TestInitGoMod_NoCorePathNoReplace guards that without --core-path the
+// generated go.mod contains no replace directive.
+func TestInitGoMod_NoCorePathNoReplace(t *testing.T) {
+	data := &InitData{
+		ServiceName: "svc",
+		ModulePath:  "github.com/example/svc",
+		CoreModule:  "github.com/contract-to-cash/core",
+		CoreVersion: "latest",
+	}
+	out, err := Render("templates/init/go.mod.tmpl", data)
+	if err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
+	if strings.Contains(string(out), "replace ") {
+		t.Errorf("go.mod should not contain a replace directive without CorePath; got:\n%s", out)
+	}
+}
+
 // TestInitGoMod_NoLatestVersion guards that the core require line never contains
 // the literal "latest", which is not a valid module version and makes every go
 // command fail to parse the generated go.mod.

@@ -1,9 +1,7 @@
 package scaffold
 
 import (
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -45,28 +43,19 @@ func TestInitMakefileBuildAgainstCore(t *testing.T) {
 
 	dir := t.TempDir()
 	data := &InitData{
-		ServiceName:   "make-svc",
-		ModulePath:    "example.com/makesvc",
-		CoreModule:    "github.com/contract-to-cash/core",
-		CoreVersion:   "latest",
+		ServiceName: "make-svc",
+		ModulePath:  "example.com/makesvc",
+		CoreModule:  "github.com/contract-to-cash/core",
+		CoreVersion: "latest",
+		// core has no published tags; CorePath emits the replace directive a
+		// real user would get from `c2c init --core-path`.
+		CorePath:      abs,
 		Port:          "8080",
 		ContractTypes: []string{"subscription"},
 		PricingModels: []string{"flat"},
 	}
 	if err := Init(dir, data); err != nil {
 		t.Fatalf("Init returned error: %v", err)
-	}
-	// core has no published tags; resolve it locally like the test harness does.
-	gomodPath := filepath.Join(dir, "go.mod")
-	f, err := os.OpenFile(gomodPath, os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.WriteString("\nreplace github.com/contract-to-cash/core => " + abs + "\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
 	}
 
 	// Run the documented quick-start's build step exactly as a user would, with no

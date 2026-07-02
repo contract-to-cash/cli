@@ -15,6 +15,8 @@ import (
 var (
 	initModule        string
 	initCoreVersion   string
+	initCorePath      string
+	initCurrency      string
 	initPort          string
 	initNoInteractive bool
 )
@@ -30,6 +32,8 @@ var initCmd = &cobra.Command{
 func init() {
 	initCmd.Flags().StringVarP(&initModule, "module", "m", "", "Go module path (default: github.com/<service-name>)")
 	initCmd.Flags().StringVar(&initCoreVersion, "core-version", "latest", "Core library version")
+	initCmd.Flags().StringVar(&initCorePath, "core-path", "", "Path to a local contract-to-cash/core checkout; writes a replace directive into the generated go.mod (fallback: C2C_CORE_PATH env var)")
+	initCmd.Flags().StringVar(&initCurrency, "currency", scaffold.DefaultCurrency, "Currency for generated code (JPY, USD, EUR)")
 	initCmd.Flags().StringVar(&initPort, "port", "8080", "Default HTTP server port")
 	initCmd.Flags().BoolVar(&initNoInteractive, "no-interactive", false, "Skip interactive prompts")
 	rootCmd.AddCommand(initCmd)
@@ -47,6 +51,36 @@ func validatePort(port string) error {
 		return fmt.Errorf("invalid port %d: must be between 1 and 65535", n)
 	}
 	return nil
+}
+
+// resolveCorePath resolves the local core checkout path from the --core-path
+// flag, falling back to the C2C_CORE_PATH environment variable. It returns an
+// empty string when neither is set, and an error when the path is set but does
+// not look like a Go module checkout.
+func resolveCorePath(flagValue string) (string, error) {
+	path := flagValue
+	if path == "" {
+		path = os.Getenv("C2C_CORE_PATH")
+	}
+	if path == "" {
+		return "", nil
+	}
+
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", fmt.Errorf("resolve core path %q: %w", path, err)
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return "", fmt.Errorf("core path %s: %w", abs, err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("core path %s is not a directory", abs)
+	}
+	if _, err := os.Stat(filepath.Join(abs, "go.mod")); err != nil {
+		return "", fmt.Errorf("core path %s does not contain a go.mod (expected a contract-to-cash/core checkout)", abs)
+	}
+	return abs, nil
 }
 
 func runInit(cmd *cobra.Command, args []string) error {
@@ -70,6 +104,14 @@ func runInit(cmd *cobra.Command, args []string) error {
 		if err := validatePort(initPort); err != nil {
 			return err
 		}
+		currency, err := scaffold.NormalizeCurrency(initCurrency)
+		if err != nil {
+			return err
+		}
+		corePath, err := resolveCorePath(initCorePath)
+		if err != nil {
+			return err
+		}
 
 		modulePath := initModule
 		if modulePath == "" {
@@ -80,6 +122,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 			ModulePath:    modulePath,
 			CoreModule:    "github.com/contract-to-cash/core",
 			CoreVersion:   initCoreVersion,
+			CorePath:      corePath,
+			Currency:      currency,
 			Port:          initPort,
 			ContractTypes: []string{"subscription"},
 			BillingCycles: []string{"monthly"},
@@ -87,11 +131,19 @@ func runInit(cmd *cobra.Command, args []string) error {
 			WithDocker:    true,
 		}
 	} else {
-		answers, err := prompt.RunInitWizard(name)
+		answers, err := prompt.RunInitWizard(name, initCorePath, initCurrency)
 		if err != nil {
 			return fmt.Errorf("wizard cancelled: %w", err)
 		}
 		if err := validatePort(answers.Port); err != nil {
+			return err
+		}
+		currency, err := scaffold.NormalizeCurrency(answers.Currency)
+		if err != nil {
+			return err
+		}
+		corePath, err := resolveCorePath(answers.CorePath)
+		if err != nil {
 			return err
 		}
 		data = &scaffold.InitData{
@@ -99,6 +151,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 			ModulePath:    answers.ModulePath,
 			CoreModule:    "github.com/contract-to-cash/core",
 			CoreVersion:   initCoreVersion,
+			CorePath:      corePath,
+			Currency:      currency,
 			Port:          answers.Port,
 			ContractTypes: answers.ContractTypes,
 			BillingCycles: answers.BillingCycles,
@@ -118,6 +172,17 @@ func runInit(cmd *cobra.Command, args []string) error {
 	fmt.Printf("  cd %s\n", name)
 	fmt.Printf("  go mod tidy\n")
 	fmt.Printf("  make run\n\n")
+	if data.CorePath != "" {
+		fmt.Printf("contract-to-cash/core is resolved from the local checkout at\n")
+		fmt.Printf("  %s\n", data.CorePath)
+		fmt.Printf("(via a replace directive in go.mod).\n\n")
+	} else {
+		fmt.Printf("NOTE: contract-to-cash/core has no published version tags yet, so\n")
+		fmt.Printf("`go mod tidy` will fail until the module can be resolved. Either\n")
+		fmt.Printf("re-run `c2c init` with --core-path /path/to/core (a local checkout),\n")
+		fmt.Printf("or add this line to go.mod manually:\n\n")
+		fmt.Printf("  replace github.com/contract-to-cash/core => /path/to/core\n\n")
+	}
 	fmt.Printf("Templates compatible with contract-to-cash/core %s\n\n", scaffold.CompatibleCoreVersion)
 	return nil
 }

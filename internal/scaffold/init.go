@@ -11,6 +11,7 @@ type InitData struct {
 	ModulePath    string
 	CoreModule    string
 	CoreVersion   string
+	CorePath      string // absolute path to a local core checkout; emits a go.mod replace directive when set
 	Currency      string // currency code for generated code (e.g. "JPY"); defaults to JPY when empty
 	Port          string
 	ContractTypes []string // "subscription", "usage-based", "one-time"
