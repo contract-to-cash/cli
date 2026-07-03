@@ -117,8 +117,8 @@ require (
 	github.com/spf13/cobra v1.10.2
 )
 
-// contract-to-cash/core has no published version tags yet, so the module is
-// resolved from a local checkout.
+// contract-to-cash/core is resolved from a local checkout (c2c init --core-path).
+// Remove this directive to use the published module instead.
 replace github.com/contract-to-cash/core => "/opt/core check out"
 `
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {

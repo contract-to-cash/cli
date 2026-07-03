@@ -44,10 +44,11 @@ func TestInitCmd_NonInteractive(t *testing.T) {
 		t.Errorf("go.mod should not contain a replace directive without --core-path; got:\n%s", gomod)
 	}
 
-	// Without --core-path the README must be honest about the untagged core.
+	// Without --core-path the project resolves the published core module, so
+	// the README must not carry the local-checkout replace note.
 	readme := mustReadFile(t, filepath.Join("my-svc", "README.md"))
-	if !strings.Contains(readme, "--core-path") || !strings.Contains(readme, "replace github.com/contract-to-cash/core") {
-		t.Errorf("README should explain the required replace directive; got:\n%s", readme)
+	if strings.Contains(readme, "replace github.com/contract-to-cash/core") {
+		t.Errorf("README should not mention a replace directive without --core-path; got:\n%s", readme)
 	}
 }
 
