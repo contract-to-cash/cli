@@ -56,7 +56,7 @@ func RunInitWizard(serviceName, defaultCorePath, defaultCurrency string) (*InitA
 
 			huh.NewInput().
 				Title("Local path to a contract-to-cash/core checkout").
-				Description("core has no published version tags yet; leave empty to add a go.mod replace directive yourself later.").
+				Description("Optional: only for developing against a local core checkout (adds a go.mod replace directive). Leave empty to use the published module.").
 				Placeholder("/path/to/core").
 				Value(&a.CorePath),
 

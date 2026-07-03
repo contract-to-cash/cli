@@ -184,12 +184,6 @@ func runInit(cmd *cobra.Command, args []string) error {
 		fmt.Printf("contract-to-cash/core is resolved from the local checkout at\n")
 		fmt.Printf("  %s\n", data.CorePath)
 		fmt.Printf("(via a replace directive in go.mod).\n\n")
-	} else {
-		fmt.Printf("NOTE: contract-to-cash/core has no published version tags yet, so\n")
-		fmt.Printf("`go mod tidy` will fail until the module can be resolved. Either\n")
-		fmt.Printf("re-run `c2c init` with --core-path /path/to/core (a local checkout),\n")
-		fmt.Printf("or add this line to go.mod manually:\n\n")
-		fmt.Printf("  replace github.com/contract-to-cash/core => /path/to/core\n\n")
 	}
 	fmt.Printf("Templates compatible with contract-to-cash/core %s\n\n", scaffold.CompatibleCoreVersion)
 	return nil

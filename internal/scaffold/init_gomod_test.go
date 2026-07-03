@@ -46,8 +46,8 @@ func TestInitData_CoreRequire(t *testing.T) {
 
 // TestInitGoMod_CorePathReplace guards the --core-path behavior: when a local
 // core checkout is provided, the generated go.mod must contain a replace
-// directive pointing at it (core has no published version tags, so without the
-// replace every go command on the fresh project fails with "unknown revision").
+// directive pointing at it so local core changes are picked up without
+// publishing a new version.
 func TestInitGoMod_CorePathReplace(t *testing.T) {
 	data := &InitData{
 		ServiceName: "svc",
