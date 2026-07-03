@@ -101,6 +101,43 @@ require (
 	}
 }
 
+// TestParseGoMod_WithReplaceDirective guards that a go.mod generated with
+// --core-path still reports the require line's module path as CoreModule. Such
+// a go.mod mentions contract-to-cash/core three times (require, a comment, and
+// the replace directive); the comment and replace lines must not overwrite the
+// require's module path.
+func TestParseGoMod_WithReplaceDirective(t *testing.T) {
+	dir := t.TempDir()
+	gomod := `module github.com/example/svc
+
+go 1.25.8
+
+require (
+	github.com/contract-to-cash/core v0.1.0
+	github.com/spf13/cobra v1.10.2
+)
+
+// contract-to-cash/core has no published version tags yet, so the module is
+// resolved from a local checkout.
+replace github.com/contract-to-cash/core => "/opt/core check out"
+`
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	info, err := ParseGoMod(dir)
+	if err != nil {
+		t.Fatalf("ParseGoMod failed: %v", err)
+	}
+
+	if info.ModulePath != "github.com/example/svc" {
+		t.Errorf("ModulePath = %q, want %q", info.ModulePath, "github.com/example/svc")
+	}
+	if info.CoreModule != "github.com/contract-to-cash/core" {
+		t.Errorf("CoreModule = %q, want %q", info.CoreModule, "github.com/contract-to-cash/core")
+	}
+}
+
 func TestParseGoMod_MissingFile(t *testing.T) {
 	dir := t.TempDir()
 
