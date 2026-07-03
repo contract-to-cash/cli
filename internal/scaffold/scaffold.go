@@ -100,7 +100,14 @@ func ParseGoMod(dir string) (*GoModInfo, error) {
 		if strings.HasPrefix(line, "module ") {
 			info.ModulePath = strings.TrimPrefix(line, "module ")
 		}
-		if strings.Contains(line, "contract-to-cash/core") || strings.Contains(line, "Contract-Billing-Core") {
+		// Only the require line carries the core module path. Skip comments and
+		// the replace directive: a go.mod generated with --core-path also
+		// mentions contract-to-cash/core in a comment and a replace directive,
+		// and those must not overwrite the module path parsed from require.
+		if strings.HasPrefix(line, "//") || strings.HasPrefix(line, "replace ") {
+			continue
+		}
+		if strings.Contains(line, "contract-to-cash/core") {
 			fields := strings.Fields(line)
 			if len(fields) >= 1 {
 				info.CoreModule = fields[0]

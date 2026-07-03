@@ -9,6 +9,8 @@ import (
 type InitAnswers struct {
 	ServiceName   string
 	ModulePath    string
+	CorePath      string
+	Currency      string
 	Port          string
 	ContractTypes []string
 	BillingCycles []string
@@ -17,12 +19,19 @@ type InitAnswers struct {
 	WithDocker    bool
 }
 
-// RunInitWizard runs the interactive init prompts.
-func RunInitWizard(serviceName string) (*InitAnswers, error) {
+// RunInitWizard runs the interactive init prompts. defaultCorePath and
+// defaultCurrency pre-fill the corresponding fields (typically from the
+// --core-path / --currency flags).
+func RunInitWizard(serviceName, defaultCorePath, defaultCurrency string) (*InitAnswers, error) {
 	a := &InitAnswers{
 		ServiceName: serviceName,
+		CorePath:    defaultCorePath,
+		Currency:    defaultCurrency,
 		Port:        "8080",
 		WithDocker:  true,
+	}
+	if a.Currency == "" {
+		a.Currency = scaffold.DefaultCurrency
 	}
 
 	// Default module path
@@ -44,6 +53,17 @@ func RunInitWizard(serviceName string) (*InitAnswers, error) {
 				Title("HTTP server port").
 				Placeholder("8080").
 				Value(&a.Port),
+
+			huh.NewInput().
+				Title("Local path to a contract-to-cash/core checkout").
+				Description("core has no published version tags yet; leave empty to add a go.mod replace directive yourself later.").
+				Placeholder("/path/to/core").
+				Value(&a.CorePath),
+
+			huh.NewSelect[string]().
+				Title("Currency for generated code").
+				Options(currencyOptions()...).
+				Value(&a.Currency),
 		),
 
 		// Group 2: Contract types
@@ -114,6 +134,16 @@ func RunInitWizard(serviceName string) (*InitAnswers, error) {
 	}
 
 	return a, nil
+}
+
+// currencyOptions builds select options from the currencies supported by
+// core's shared package.
+func currencyOptions() []huh.Option[string] {
+	opts := make([]huh.Option[string], len(scaffold.SupportedCurrencies))
+	for i, c := range scaffold.SupportedCurrencies {
+		opts[i] = huh.NewOption(c, c)
+	}
+	return opts
 }
 
 func buildPluginOptions() []huh.Option[string] {

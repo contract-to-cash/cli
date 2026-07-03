@@ -9,7 +9,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var pluginHooks string
+var (
+	pluginHooks    string
+	pluginCurrency string
+)
 
 var addPluginCmd = &cobra.Command{
 	Use:   "plugin <plugin-name>",
@@ -21,6 +24,7 @@ var addPluginCmd = &cobra.Command{
 
 func init() {
 	addPluginCmd.Flags().StringVar(&pluginHooks, "hooks", "", "Comma-separated hooks to implement (e.g. discount,tax,contract-activate)")
+	addPluginCmd.Flags().StringVar(&pluginCurrency, "currency", scaffold.DefaultCurrency, "Currency for generated hook stubs (JPY, USD, EUR)")
 	addCmd.AddCommand(addPluginCmd)
 }
 
@@ -28,6 +32,11 @@ func runAddPlugin(cmd *cobra.Command, args []string) error {
 	name := args[0]
 	if !validName.MatchString(name) {
 		return fmt.Errorf("invalid plugin name %q: must be lowercase alphanumeric with hyphens", name)
+	}
+
+	currency, err := scaffold.NormalizeCurrency(pluginCurrency)
+	if err != nil {
+		return err
 	}
 
 	var hookList []string
@@ -52,5 +61,5 @@ func runAddPlugin(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Printf("Adding plugin %s with hooks: %s\n\n", name, strings.Join(hookList, ", "))
-	return scaffold.AddPlugin(".", name, hookList)
+	return scaffold.AddPlugin(".", name, hookList, scaffold.WithPluginCurrency(currency))
 }

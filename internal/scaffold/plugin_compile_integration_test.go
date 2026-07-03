@@ -144,20 +144,11 @@ func TestInitCompilesAgainstCore(t *testing.T) {
 	for name, data := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
+			// Point the generated module at the local core checkout via the same
+			// replace directive `c2c init --core-path` writes for real users.
+			data.CorePath = abs
 			if err := Init(dir, data); err != nil {
 				t.Fatalf("Init returned error: %v", err)
-			}
-			// Point the generated module at the local core checkout.
-			gomodPath := filepath.Join(dir, "go.mod")
-			f, err := os.OpenFile(gomodPath, os.O_APPEND|os.O_WRONLY, 0o644)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := f.WriteString("\nreplace github.com/contract-to-cash/core => " + abs + "\n"); err != nil {
-				t.Fatal(err)
-			}
-			if err := f.Close(); err != nil {
-				t.Fatal(err)
 			}
 			goBuild(t, dir)
 		})

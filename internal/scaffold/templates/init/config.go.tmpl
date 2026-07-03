@@ -4,17 +4,13 @@ import "os"
 
 // Config holds service configuration.
 type Config struct {
-	Port        string
-	LogLevel    string
-	DatabaseURL string
+	Port string
 }
 
 // Load reads configuration from environment variables with defaults.
 func Load() *Config {
 	return &Config{
-		Port:        getEnv("PORT", "{{.Port}}"),
-		LogLevel:    getEnv("LOG_LEVEL", "info"),
-		DatabaseURL: getEnv("DATABASE_URL", ""),
+		Port: getEnv("PORT", "{{.Port}}"),
 	}
 }
 

@@ -3,6 +3,7 @@ package scaffold
 import (
 	"fmt"
 	"path/filepath"
+	"strconv"
 )
 
 // InitData holds template data for the init command.
@@ -11,6 +12,8 @@ type InitData struct {
 	ModulePath    string
 	CoreModule    string
 	CoreVersion   string
+	CorePath      string // absolute path to a local core checkout; emits a go.mod replace directive when set
+	Currency      string // currency code for generated code (e.g. "JPY"); defaults to JPY when empty
 	Port          string
 	ContractTypes []string // "subscription", "usage-based", "one-time"
 	BillingCycles []string // "monthly", "yearly", "weekly", "daily"
@@ -28,6 +31,15 @@ func (d *InitData) CoreRequire() string {
 		return CompatibleCoreVersion
 	}
 	return d.CoreVersion
+}
+
+// CorePathQuoted returns CorePath as a double-quoted go.mod string token.
+// An unquoted path containing a space silently splits into two tokens and the
+// generated go.mod no longer parses. The modfile parser unquotes string
+// tokens with Go string syntax (strconv.Unquote), so strconv.Quote produces
+// exactly the right escaping for any path (spaces, quotes, backslashes, ...).
+func (d *InitData) CorePathQuoted() string {
+	return strconv.Quote(d.CorePath)
 }
 
 // HasContractType checks if a contract type was selected.
@@ -98,7 +110,7 @@ func Init(outputDir string, data *InitData) error {
 		hooks := pluginGroupHooks(pg)
 		if len(hooks) > 0 {
 			name := pluginGroupName(pg)
-			if err := AddPlugin(outputDir, name, hooks); err != nil {
+			if err := AddPlugin(outputDir, name, hooks, WithPluginCurrency(data.Currency)); err != nil {
 				return fmt.Errorf("scaffold plugin %s: %w", name, err)
 			}
 		}
