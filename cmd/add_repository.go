@@ -20,6 +20,9 @@ func init() {
 }
 
 func runAddRepository(cmd *cobra.Command, args []string) error {
+	if err := requireProject(); err != nil {
+		return err
+	}
 	name := args[0]
 	if !validName.MatchString(name) {
 		return fmt.Errorf("invalid entity name %q: must be lowercase alphanumeric with hyphens", name)

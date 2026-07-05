@@ -40,8 +40,10 @@ func TestWriteFile_RefusesOverwriteWithoutForce(t *testing.T) {
 	if !strings.Contains(err.Error(), "file already exists") {
 		t.Errorf("error = %q, want it to contain 'file already exists'", err)
 	}
-	if !strings.Contains(err.Error(), "--force") {
-		t.Errorf("error = %q, want it to contain '--force'", err)
+	// The message must not reference a --force flag: none of the commands
+	// implement one (issue #6).
+	if strings.Contains(err.Error(), "--force") {
+		t.Errorf("error = %q should not reference the nonexistent --force flag", err)
 	}
 
 	// Verify original content is preserved.

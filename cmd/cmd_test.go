@@ -70,6 +70,20 @@ func fakeCoreCheckoutIn(t *testing.T, dir string) string {
 	return dir
 }
 
+// chdirProject chdirs into a temp dir that looks like a contract-to-cash
+// service project (has a go.mod depending on core), so `c2c add` project
+// validation passes.
+func chdirProject(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	gomod := "module github.com/example/svc\n\ngo 1.25.8\n\n" +
+		"require github.com/contract-to-cash/core v0.1.0\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+}
+
 func mustReadFile(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)

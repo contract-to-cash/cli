@@ -139,7 +139,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		answers, err := prompt.RunInitWizard(name, initCorePath, currencyDefault)
+		answers, err := prompt.RunInitWizard(name, initModule, initPort, initCorePath, currencyDefault)
 		if err != nil {
 			return fmt.Errorf("wizard cancelled: %w", err)
 		}

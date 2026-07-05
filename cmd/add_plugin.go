@@ -29,6 +29,9 @@ func init() {
 }
 
 func runAddPlugin(cmd *cobra.Command, args []string) error {
+	if err := requireProject(); err != nil {
+		return err
+	}
 	name := args[0]
 	if !validName.MatchString(name) {
 		return fmt.Errorf("invalid plugin name %q: must be lowercase alphanumeric with hyphens", name)

@@ -46,7 +46,7 @@ func Render(tmplPath string, data any) ([]byte, error) {
 func WriteFile(outputPath string, content []byte, force bool) error {
 	if !force {
 		if _, err := os.Stat(outputPath); err == nil {
-			return fmt.Errorf("file already exists: %s (use --force to overwrite)", outputPath)
+			return fmt.Errorf("file already exists: %s (remove it and re-run to regenerate)", outputPath)
 		}
 	}
 

@@ -29,6 +29,9 @@ func init() {
 }
 
 func runAddGateway(cmd *cobra.Command, args []string) error {
+	if err := requireProject(); err != nil {
+		return err
+	}
 	name := args[0]
 	if !validName.MatchString(name) {
 		return fmt.Errorf("invalid gateway name %q: must be lowercase alphanumeric with hyphens", name)
@@ -53,6 +56,12 @@ func runAddGateway(cmd *cobra.Command, args []string) error {
 	methods = normalizeMethods(methods)
 	if len(methods) == 0 {
 		return fmt.Errorf("no payment methods selected")
+	}
+	for _, m := range methods {
+		if !scaffold.IsSupportedPaymentMethod(m) {
+			return fmt.Errorf("unsupported payment method %q: must be one of %s",
+				m, strings.Join(scaffold.SupportedPaymentMethods, ", "))
+		}
 	}
 
 	fmt.Printf("Adding gateway %s with methods: %s\n\n", name, strings.Join(methods, ", "))
