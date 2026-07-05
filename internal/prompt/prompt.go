@@ -19,23 +19,27 @@ type InitAnswers struct {
 	WithDocker    bool
 }
 
-// RunInitWizard runs the interactive init prompts. defaultCorePath and
-// defaultCurrency pre-fill the corresponding fields (typically from the
-// --core-path / --currency flags).
-func RunInitWizard(serviceName, defaultCorePath, defaultCurrency string) (*InitAnswers, error) {
+// RunInitWizard runs the interactive init prompts. defaultModule, defaultPort,
+// defaultCorePath and defaultCurrency pre-fill the corresponding fields
+// (typically from the --module / --port / --core-path / --currency flags).
+func RunInitWizard(serviceName, defaultModule, defaultPort, defaultCorePath, defaultCurrency string) (*InitAnswers, error) {
 	a := &InitAnswers{
 		ServiceName: serviceName,
+		ModulePath:  defaultModule,
 		CorePath:    defaultCorePath,
 		Currency:    defaultCurrency,
-		Port:        "8080",
+		Port:        defaultPort,
 		WithDocker:  true,
 	}
 	if a.Currency == "" {
 		a.Currency = scaffold.DefaultCurrency
 	}
+	if a.Port == "" {
+		a.Port = "8080"
+	}
 
-	// Default module path
-	defaultModule := "github.com/" + serviceName
+	// Placeholder module path shown when the field is left empty.
+	defaultModule = "github.com/" + serviceName
 
 	err := huh.NewForm(
 		// Group 1: Basic settings
@@ -203,6 +207,29 @@ func RunAddPluginWizard(name string) (*PluginAddAnswers, error) {
 	return a, nil
 }
 
+// paymentMethodOptions builds the gateway wizard select options from the
+// canonical scaffold.SupportedPaymentMethods list, so the wizard choices and
+// the --methods flag validation share one source of truth.
+func paymentMethodOptions() []huh.Option[string] {
+	labels := map[string]string{
+		"credit_card":       "Credit Card",
+		"debit_card":        "Debit Card",
+		"bank_transfer":     "Bank Transfer",
+		"convenience_store": "Convenience Store",
+		"qr_code":           "QR Code",
+		"carrier":           "Carrier",
+	}
+	opts := make([]huh.Option[string], len(scaffold.SupportedPaymentMethods))
+	for i, m := range scaffold.SupportedPaymentMethods {
+		label := labels[m]
+		if label == "" {
+			label = m
+		}
+		opts[i] = huh.NewOption(label, m)
+	}
+	return opts
+}
+
 // GatewayAddAnswers holds answers from the interactive add gateway wizard.
 type GatewayAddAnswers struct {
 	Name    string
@@ -217,15 +244,9 @@ func RunAddGatewayWizard(name string) (*GatewayAddAnswers, error) {
 		huh.NewGroup(
 			huh.NewMultiSelect[string]().
 				Title("Which payment methods will this gateway support?").
-				// Values must match core's port.PaymentMethodType constants.
-				Options(
-					huh.NewOption("Credit Card", "credit_card"),
-					huh.NewOption("Debit Card", "debit_card"),
-					huh.NewOption("Bank Transfer", "bank_transfer"),
-					huh.NewOption("Convenience Store", "convenience_store"),
-					huh.NewOption("QR Code", "qr_code"),
-					huh.NewOption("Carrier", "carrier"),
-				).
+				// Values must match core's port.PaymentMethodType constants and
+				// stay in sync with the --methods flag allow list.
+				Options(paymentMethodOptions()...).
 				Value(&a.Methods),
 		),
 	).WithTheme(huh.ThemeCharm()).Run()

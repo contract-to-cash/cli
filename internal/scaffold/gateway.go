@@ -5,6 +5,30 @@ import (
 	"path/filepath"
 )
 
+// SupportedPaymentMethods lists the payment method identifiers accepted by
+// generated gateways. They mirror the subset of core's port.PaymentMethodType
+// constants offered by the interactive gateway wizard. Both the wizard options
+// and the --methods flag validation are derived from this single list so they
+// cannot drift apart.
+var SupportedPaymentMethods = []string{
+	"credit_card",
+	"debit_card",
+	"bank_transfer",
+	"convenience_store",
+	"qr_code",
+	"carrier",
+}
+
+// IsSupportedPaymentMethod reports whether m is a recognized payment method.
+func IsSupportedPaymentMethod(m string) bool {
+	for _, v := range SupportedPaymentMethods {
+		if v == m {
+			return true
+		}
+	}
+	return false
+}
+
 // GatewayData holds template data for the add gateway command.
 type GatewayData struct {
 	Name    string
