@@ -8,6 +8,14 @@ type HookMeta struct {
 	InterfaceName string   // Go interface, e.g. "DiscountHook"
 	ImportGroups  []string // additional import groups: "contract", "invoice", "payment", "shared"
 	Methods       []HookMethod
+	// FiredBy records who invokes the hook, per core plugin-system.md §5.3.
+	// "core" (default when empty): the core fires it automatically once the
+	// plugin is registered. "integrator": the generated service must fire it
+	// itself after the corresponding contract state transition. "adapter": an
+	// invoice-generation adapter fires it. Non-"core" hooks compile and register
+	// but stay dead code unless the integrator wires the firing loop, so the
+	// generated stubs surface a prominent NOTE for them.
+	FiredBy string
 }
 
 // HookMethod describes a single method on a hook interface.
@@ -77,35 +85,35 @@ var AllHooks = []HookMeta{
 	// --- Contract lifecycle hooks (use *plugin.Context) ---
 	{
 		Name: "contract-create", InterfaceName: "OnContractCreateHook",
-		ImportGroups: []string{"contract"},
+		ImportGroups: []string{"contract"}, FiredBy: "integrator",
 		Methods: []HookMethod{
 			{"OnContractCreate", "OnContractCreate(ctx *plugin.Context, c *contract.ContractAggregate) error"},
 		},
 	},
 	{
 		Name: "contract-activate", InterfaceName: "OnContractActivateHook",
-		ImportGroups: []string{"contract"},
+		ImportGroups: []string{"contract"}, FiredBy: "integrator",
 		Methods: []HookMethod{
 			{"OnContractActivate", "OnContractActivate(ctx *plugin.Context, c *contract.ContractAggregate) error"},
 		},
 	},
 	{
 		Name: "contract-suspend", InterfaceName: "OnContractSuspendHook",
-		ImportGroups: []string{"contract"},
+		ImportGroups: []string{"contract"}, FiredBy: "integrator",
 		Methods: []HookMethod{
 			{"OnContractSuspend", "OnContractSuspend(ctx *plugin.Context, c *contract.ContractAggregate) error"},
 		},
 	},
 	{
 		Name: "contract-resume", InterfaceName: "OnContractResumeHook",
-		ImportGroups: []string{"contract"},
+		ImportGroups: []string{"contract"}, FiredBy: "integrator",
 		Methods: []HookMethod{
 			{"OnContractResume", "OnContractResume(ctx *plugin.Context, c *contract.ContractAggregate) error"},
 		},
 	},
 	{
 		Name: "contract-cancel", InterfaceName: "OnContractCancelHook",
-		ImportGroups: []string{"contract"},
+		ImportGroups: []string{"contract"}, FiredBy: "integrator",
 		Methods: []HookMethod{
 			{"OnContractCancel", "OnContractCancel(ctx *plugin.Context, c *contract.ContractAggregate) error"},
 		},
@@ -178,7 +186,7 @@ var AllHooks = []HookMeta{
 	// --- Invoice generation hook ---
 	{
 		Name: "invoice-generation", InterfaceName: "InvoiceGenerationHook",
-		ImportGroups: []string{"invoice"},
+		ImportGroups: []string{"invoice"}, FiredBy: "adapter",
 		Methods: []HookMethod{
 			{"BuildDocument", "BuildDocument(ctx *plugin.Context, inv *invoice.Invoice, doc *plugin.InvoiceDocument) error"},
 			{"AfterRender", "AfterRender(ctx *plugin.Context, doc *plugin.InvoiceDocument, rendered []byte) error"},

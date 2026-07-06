@@ -49,18 +49,54 @@ func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) createContract(w http.ResponseWriter, r *http.Request) {
 	// TODO: Implement contract creation.
+	//
+	// Core requires a non-empty CreateContractCommand.IdempotencyKey (design-
+	// decisions §4.1). Read it from an Idempotency-Key header (or generate one)
+	// and dedupe with an inmemory.NewInMemoryIdempotencyStore before creating the
+	// aggregate, so retried requests do not create duplicate contracts.
+	//
+	// OnContractCreateHook is INTEGRATOR-fired: after creating and saving the
+	// aggregate, loop over h.infra.Registry.GetOnContractCreateHooks() and invoke
+	// each (see activateContract for the pattern).
 	w.WriteHeader(http.StatusNotImplemented)
 	json.NewEncoder(w).Encode(map[string]string{"error": "not implemented"})
 }
 
 func (h *Handler) activateContract(w http.ResponseWriter, r *http.Request) {
 	// TODO: Implement contract activation.
+	//
+	// OnContractActivateHook is INTEGRATOR-fired — the core never calls it for you
+	// (core docs/internals/plugin-system.md §5.3). After transitioning and saving
+	// the aggregate, fire the registered hooks yourself. Sketch:
+	//
+	//	c, err := h.infra.ContractRepo.FindByID(r.Context(), shared.ContractID(id))
+	//	if err != nil { /* 404 / 500 */ }
+	//	if err := c.Activate(metadata); err != nil { /* invalid transition -> 409 */ }
+	//	if err := h.infra.ContractRepo.Save(r.Context(), c); err != nil { /* 500 */ }
+	//	for _, hook := range h.infra.Registry.GetOnContractActivateHooks() {
+	//		if err := hook.OnContractActivate(plugin.NewContext(r.Context()), c); err != nil {
+	//			// hook errors are typically non-fatal: log and continue
+	//		}
+	//	}
 	w.WriteHeader(http.StatusNotImplemented)
 	json.NewEncoder(w).Encode(map[string]string{"error": "not implemented"})
 }
 
 func (h *Handler) cancelContract(w http.ResponseWriter, r *http.Request) {
 	// TODO: Implement contract cancellation.
+	//
+	// OnContractCancelHook is INTEGRATOR-fired — same responsibility as activate
+	// above. Sketch:
+	//
+	//	c, err := h.infra.ContractRepo.FindByID(r.Context(), shared.ContractID(id))
+	//	if err != nil { /* 404 / 500 */ }
+	//	if err := c.Cancel(metadata); err != nil { /* invalid transition -> 409 */ }
+	//	if err := h.infra.ContractRepo.Save(r.Context(), c); err != nil { /* 500 */ }
+	//	for _, hook := range h.infra.Registry.GetOnContractCancelHooks() {
+	//		if err := hook.OnContractCancel(plugin.NewContext(r.Context()), c); err != nil {
+	//			// log and continue
+	//		}
+	//	}
 	w.WriteHeader(http.StatusNotImplemented)
 	json.NewEncoder(w).Encode(map[string]string{"error": "not implemented"})
 }
@@ -91,7 +127,14 @@ func (h *Handler) generateInvoice(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) processPayment(w http.ResponseWriter, r *http.Request) {
-	// TODO: Implement payment processing using PaymentService.
+	// TODO: Implement payment processing.
+	//
+	// The scaffold does not construct a PaymentService yet — it needs a
+	// port.PaymentGateway, which you add with `c2c add gateway`. Build it in
+	// internal/infrastructure (service.NewPaymentService(gateway, PaymentRepo,
+	// InvoiceRepo, ContractRepo, EventStore, Registry, Clock)), expose it on Infra,
+	// then call ProcessPayment here. Payments require an idempotency key
+	// (core design-decisions §4.1).
 	w.WriteHeader(http.StatusNotImplemented)
 	json.NewEncoder(w).Encode(map[string]string{"error": "not implemented"})
 }

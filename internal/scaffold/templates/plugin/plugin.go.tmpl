@@ -24,8 +24,12 @@ import (
 
 // {{toCamel .Name}}Plugin implements the following hooks:
 {{- range .Hooks}}
-// - plugin.{{.InterfaceName}}
+// - plugin.{{.InterfaceName}}{{if eq .FiredBy "integrator"}} (INTEGRATOR-fired — see NOTE on the method){{else if eq .FiredBy "adapter"}} (ADAPTER-fired — see NOTE on the method){{end}}
 {{- end}}
+//
+// Registering this plugin makes core-fired hooks take effect immediately. Hooks
+// marked INTEGRATOR-fired or ADAPTER-fired only run if your own code invokes them
+// (core never does): see the per-method NOTE and plugin-system.md §5.3.
 type {{toCamel .Name}}Plugin struct {
 	priority int
 }
@@ -60,6 +64,24 @@ func (p *{{toCamel .Name}}Plugin) Shutdown(ctx context.Context) error {
 	return nil
 }
 {{range .Hooks}}
+{{- if eq .FiredBy "integrator"}}
+// NOTE: {{.InterfaceName}} is INTEGRATOR-fired. The core NEVER calls this hook for
+// you (see core docs/internals/plugin-system.md §5.3). This plugin registers and
+// compiles, but stays dead code until YOUR service fires it after the matching
+// contract state transition. Pattern (see examples/hosting-integration-demo/main.go):
+//
+//	c, _ := contractRepo.FindByID(ctx, id)
+//	_ = c.Activate(metadata)              // the matching aggregate transition
+//	_ = contractRepo.Save(ctx, c)         // persist first
+//	for _, h := range registry.Get{{.InterfaceName}}s() {
+//		_ = h.{{(index .Methods 0).Name}}(plugin.NewContext(ctx), c)
+//	}
+{{- else if eq .FiredBy "adapter"}}
+// NOTE: {{.InterfaceName}} is ADAPTER-fired. The core does not render or deliver
+// invoices (see core docs/internals/plugin-system.md §5.3 and metrics-invoicegen.md),
+// so it never calls these methods. Your invoice-generation adapter must invoke
+// registry.Get{{.InterfaceName}}s() at BuildDocument / AfterRender / AfterDelivery time.
+{{- end}}
 {{range .Methods}}
 func (p *{{toCamel $.Name}}Plugin) {{.Signature}} {
 	// TODO: Implement {{.Name}}.
