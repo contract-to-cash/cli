@@ -51,6 +51,14 @@ func RunInitWizard(serviceName, defaultModule, defaultPort, defaultCorePath, def
 			huh.NewInput().
 				Title("Go module path").
 				Placeholder(defaultModule).
+				Validate(func(s string) error {
+					// Empty is allowed: it defaults to github.com/<service-name>
+					// after the form completes.
+					if s == "" {
+						return nil
+					}
+					return scaffold.ValidateModulePath(s)
+				}).
 				Value(&a.ModulePath),
 
 			huh.NewInput().

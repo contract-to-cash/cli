@@ -146,6 +146,71 @@ func TestInitCmd_CorePathWithoutGoMod(t *testing.T) {
 	}
 }
 
+// TestInitCmd_InvalidModule guards that a malformed --module value is rejected
+// with a non-zero exit and no project directory is created. Without validation
+// the value is interpolated verbatim into go.mod and produces a module the go
+// toolchain cannot parse (issue #9).
+func TestInitCmd_InvalidModule(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	for _, mod := range []string{"example.com/foo bar", "example.com/Foo!", "example.com/foo\nbar"} {
+		err := runCLI(t, "init", "my-svc", "--no-interactive", "--module", mod)
+		if err == nil {
+			t.Errorf("expected error for invalid --module %q", mod)
+		}
+		if _, statErr := os.Stat("my-svc"); !os.IsNotExist(statErr) {
+			t.Errorf("no project directory should be created when --module %q is invalid", mod)
+		}
+	}
+}
+
+// TestInitCmd_InvalidCoreVersion guards that a malformed --core-version is
+// rejected before any files are created. "latest" and valid semver are the only
+// accepted values; anything else would corrupt the go.mod require block (#9).
+func TestInitCmd_InvalidCoreVersion(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	for _, ver := range []string{"0.1.0", "not-a-version", "v0.1.0 broken"} {
+		err := runCLI(t, "init", "my-svc", "--no-interactive", "--core-version", ver)
+		if err == nil {
+			t.Errorf("expected error for invalid --core-version %q", ver)
+		}
+		if _, statErr := os.Stat("my-svc"); !os.IsNotExist(statErr) {
+			t.Errorf("no project directory should be created when --core-version %q is invalid", ver)
+		}
+	}
+}
+
+// TestInitCmd_ModuleGoModParses is the positive regression test mirroring
+// TestInitCmd_CorePathWithSpaces: a valid --module must yield a go.mod that the
+// go toolchain can parse via `go mod edit -json`.
+func TestInitCmd_ModuleGoModParses(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go toolchain not available")
+	}
+	t.Chdir(t.TempDir())
+
+	const mod = "example.com/acme/billing"
+	if err := runCLI(t, "init", "my-svc", "--no-interactive", "--module", mod, "--core-version", "v0.1.0"); err != nil {
+		t.Fatalf("init returned error: %v", err)
+	}
+
+	gomod := mustReadFile(t, filepath.Join("my-svc", "go.mod"))
+	if !strings.Contains(gomod, "module "+mod) {
+		t.Errorf("go.mod should use the --module flag; got:\n%s", gomod)
+	}
+
+	cmd := exec.Command("go", "mod", "edit", "-json")
+	cmd.Dir = "my-svc"
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("generated go.mod does not parse (go mod edit -json): %v\n%s\ngo.mod:\n%s", err, out, gomod)
+	}
+	if !strings.Contains(string(out), mod) {
+		t.Errorf("parsed go.mod should carry the module path %s; got:\n%s", mod, out)
+	}
+}
+
 func TestInitCmd_InvalidServiceName(t *testing.T) {
 	t.Chdir(t.TempDir())
 

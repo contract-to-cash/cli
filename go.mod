@@ -5,6 +5,7 @@ go 1.25.8
 require (
 	github.com/charmbracelet/huh v1.0.0
 	github.com/spf13/cobra v1.10.2
+	golang.org/x/mod v0.37.0
 )
 
 require (
