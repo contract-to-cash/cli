@@ -57,9 +57,9 @@ func execute() int {
 	// cmd is the command that actually failed (e.g. "c2c init"); use its error
 	// writer, which inherits rootCmd's when unset.
 	out := cmd.ErrOrStderr()
-	fmt.Fprintln(out, "Error:", err)
+	_, _ = fmt.Fprintln(out, "Error:", err)
 	if isUsageError(err) {
-		fmt.Fprintf(out, "Run '%s --help' for usage.\n", cmd.CommandPath())
+		_, _ = fmt.Fprintf(out, "Run '%s --help' for usage.\n", cmd.CommandPath())
 	}
 	return 1
 }
