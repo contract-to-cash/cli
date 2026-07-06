@@ -64,12 +64,30 @@ func RunInitWizard(serviceName, defaultModule, defaultPort, defaultCorePath, def
 			huh.NewInput().
 				Title("HTTP server port").
 				Placeholder("8080").
+				Validate(func(s string) error {
+					// Empty is allowed: it defaults to 8080 after the form
+					// completes. Otherwise validate inline so a typo is caught
+					// here instead of discarding every answer at the end.
+					if s == "" {
+						return nil
+					}
+					return scaffold.ValidatePort(s)
+				}).
 				Value(&a.Port),
 
 			huh.NewInput().
 				Title("Local path to a contract-to-cash/core checkout").
-				Description("Optional: only for developing against a local core checkout (adds a go.mod replace directive). Leave empty to use the published module.").
+				Description("Optional: only for developing against a local core checkout (adds a go.mod replace directive). Pre-filled from --core-path / C2C_CORE_PATH when set; clear it to use the published module.").
 				Placeholder("/path/to/core").
+				Validate(func(s string) error {
+					// Empty means "use the published module". A non-empty path
+					// is validated inline (must be a core checkout with go.mod).
+					if s == "" {
+						return nil
+					}
+					_, err := scaffold.ResolveCorePath(s)
+					return err
+				}).
 				Value(&a.CorePath),
 
 			huh.NewSelect[string]().
@@ -94,6 +112,7 @@ func RunInitWizard(serviceName, defaultModule, defaultPort, defaultCorePath, def
 		huh.NewGroup(
 			huh.NewMultiSelect[string]().
 				Title("Which billing cycles will you use?").
+				Description("Documentation only: recorded in the generated README, not wired into code generation.").
 				Options(
 					huh.NewOption("Monthly", "monthly"),
 					huh.NewOption("Yearly", "yearly"),
@@ -107,6 +126,7 @@ func RunInitWizard(serviceName, defaultModule, defaultPort, defaultCorePath, def
 		huh.NewGroup(
 			huh.NewMultiSelect[string]().
 				Title("Which pricing models will you use?").
+				Description("Documentation only: recorded in the generated README, not wired into code generation.").
 				Options(
 					huh.NewOption("Flat price (fixed amount)", "flat"),
 					huh.NewOption("Usage-based (per-unit pricing)", "usage"),

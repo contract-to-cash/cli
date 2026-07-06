@@ -10,8 +10,9 @@ import (
 )
 
 var (
-	pluginHooks    string
-	pluginCurrency string
+	pluginHooks         string
+	pluginCurrency      string
+	pluginNoInteractive bool
 )
 
 var addPluginCmd = &cobra.Command{
@@ -25,6 +26,7 @@ var addPluginCmd = &cobra.Command{
 func init() {
 	addPluginCmd.Flags().StringVar(&pluginHooks, "hooks", "", "Comma-separated hooks to implement (e.g. discount,tax,contract-activate)")
 	addPluginCmd.Flags().StringVar(&pluginCurrency, "currency", scaffold.DefaultCurrency, "Currency for generated hook stubs (JPY, USD, EUR)")
+	addPluginCmd.Flags().BoolVar(&pluginNoInteractive, "no-interactive", false, "Skip interactive prompts (requires --hooks)")
 	addCmd.AddCommand(addPluginCmd)
 }
 
@@ -45,11 +47,14 @@ func runAddPlugin(cmd *cobra.Command, args []string) error {
 	var hookList []string
 
 	if pluginHooks != "" {
-		// Non-interactive: use --hooks flag
-		hookList = strings.Split(pluginHooks, ",")
-		for i := range hookList {
-			hookList[i] = strings.TrimSpace(hookList[i])
-		}
+		// Non-interactive: use --hooks flag. normalizeMethods trims, drops
+		// empty entries (so `--hooks "discount,"` no longer fails on an empty
+		// element), and de-duplicates — matching add_gateway.go's --methods.
+		hookList = normalizeMethods(strings.Split(pluginHooks, ","))
+	} else if pluginNoInteractive {
+		// Skip the wizard but there is no sensible default hook set, so require
+		// an explicit --hooks (mirrors init / add gateway's --no-interactive).
+		return fmt.Errorf("no hooks specified: pass --hooks when using --no-interactive")
 	} else {
 		// Interactive: show hook selector
 		answers, err := prompt.RunAddPluginWizard(name)
