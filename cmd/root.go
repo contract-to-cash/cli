@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -21,9 +22,49 @@ var rootCmd = &cobra.Command{
 	SilenceUsage:  true,
 }
 
+func init() {
+	// Tag flag-parsing failures (unknown flag, bad value) so Execute can add a
+	// "--help" hint for these usage errors while runtime errors stay terse. The
+	// func is inherited by every subcommand.
+	rootCmd.SetFlagErrorFunc(func(c *cobra.Command, err error) error {
+		return usageError{err}
+	})
+}
+
+// usageError marks an error that stems from misusing the CLI (bad flags), as
+// opposed to a runtime failure. Execute appends a --help hint for these.
+type usageError struct{ err error }
+
+func (e usageError) Error() string { return e.err.Error() }
+func (e usageError) Unwrap() error { return e.err }
+
+// Execute runs the root command, printing any error and exiting non-zero.
 func Execute() {
-	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	if code := execute(); code != 0 {
+		os.Exit(code)
 	}
+}
+
+// execute runs the root command and returns the process exit code. It writes to
+// the command's configured error writer (rootCmd.ErrOrStderr, overridable in
+// tests via SetErr) rather than os.Stderr directly, so captured output does not
+// leak to the real stderr.
+func execute() int {
+	cmd, err := rootCmd.ExecuteC()
+	if err == nil {
+		return 0
+	}
+	// cmd is the command that actually failed (e.g. "c2c init"); use its error
+	// writer, which inherits rootCmd's when unset.
+	out := cmd.ErrOrStderr()
+	fmt.Fprintln(out, "Error:", err)
+	if isUsageError(err) {
+		fmt.Fprintf(out, "Run '%s --help' for usage.\n", cmd.CommandPath())
+	}
+	return 1
+}
+
+func isUsageError(err error) bool {
+	var ue usageError
+	return errors.As(err, &ue)
 }
