@@ -105,6 +105,23 @@ func (d *InitData) HasPlugin(p string) bool {
 	return false
 }
 
+// GeneratedPluginNames returns the plugin file/type base names for the selected
+// plugin groups that actually produce a plugin under internal/plugin (i.e. groups
+// with at least one hook). Init generates a `New<toCamel(name)>Plugin` constructor
+// for each; the infrastructure template threads these names into real
+// registry.Register calls so wizard-selected plugins are wired, not dead code.
+// The order mirrors data.Plugins so registration order is deterministic.
+func (d *InitData) GeneratedPluginNames() []string {
+	var names []string
+	for _, pg := range d.Plugins {
+		if len(pluginGroupHooks(pg)) == 0 {
+			continue
+		}
+		names = append(names, pluginGroupName(pg))
+	}
+	return names
+}
+
 type initFile struct {
 	tmpl      string // template path relative to templates/
 	output    string // output path relative to project root

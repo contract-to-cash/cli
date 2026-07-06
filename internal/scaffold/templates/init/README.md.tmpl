@@ -48,6 +48,28 @@ The server starts on port {{.Port}}.
 - {{.}}
 {{- end}}
 
+{{- if .Plugins}}
+
+## Plugins
+
+Selected plugins are generated under `internal/plugin/` and registered in
+`internal/infrastructure/setup.go` (`registry.Register(...)` + `InitializeAll`),
+so **core-fired** hooks (discount, tax, invoice-lifecycle, payment, metrics,
+credit-note) take effect as soon as the service runs.
+
+{{- range .Plugins}}
+- `{{.}}`
+{{- end}}
+
+> **Firing responsibility (core plugin-system.md §5.3).** Not every hook is fired
+> by the core. `OnContractCreate/Activate/Suspend/Resume/Cancel` are
+> **integrator-fired** — the generated service is the integrator, so *your* handler
+> code must run the transition, save, then loop over the matching
+> `registry.GetOnContract*Hooks()`. `InvoiceGenerationHook` is **adapter-fired**.
+> The generated stubs in `internal/plugin/` and `internal/handler/` carry NOTE
+> comments and a sketch of the firing loop for these hooks.
+{{- end}}
+
 ## API Endpoints
 
 | Method | Path | Description |
