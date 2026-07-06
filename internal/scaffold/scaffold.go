@@ -1,7 +1,6 @@
 package scaffold
 
 import (
-	"bufio"
 	"bytes"
 	"embed"
 	"fmt"
@@ -11,8 +10,14 @@ import (
 	"strings"
 	"text/template"
 
+	"golang.org/x/mod/modfile"
+
 	"github.com/contract-to-cash/cli/internal/tpl"
 )
+
+// coreModulePath is the exact module path a project must depend on to be
+// considered a contract-to-cash service project.
+const coreModulePath = "github.com/contract-to-cash/core"
 
 // CompatibleCoreVersion is the contract-to-cash/core version that
 // the current templates are tested against. Bump this when templates
@@ -80,42 +85,62 @@ func RenderAndWrite(tmplPath, outputPath string, data any, force bool) error {
 
 // GoModInfo holds information parsed from a go.mod file.
 type GoModInfo struct {
+	// ModulePath is the project's own module path (the `module` directive).
 	ModulePath string
+	// CoreModule is set to coreModulePath when the project depends on
+	// contract-to-cash/core (via a require or a replace directive), and is
+	// empty otherwise. Callers treat a non-empty value as "depends on core".
 	CoreModule string
 }
 
-// ParseGoMod reads a go.mod file and extracts the module path and core dependency.
+// ParseGoMod reads a go.mod file and extracts the project's module path and
+// whether it depends on github.com/contract-to-cash/core.
+//
+// It uses the canonical golang.org/x/mod/modfile parser rather than
+// substring/field matching, so it does not misparse single-line require
+// directives (`require github.com/contract-to-cash/core v0.1.0`) and does not
+// false-positive on projects whose own module path merely contains the
+// substring "contract-to-cash/core" (e.g. github.com/acme/contract-to-cash/core-tools).
+//
+// A dependency counts as core only when github.com/contract-to-cash/core is an
+// exact require path OR the old path of a replace directive — the latter so
+// that projects generated with `c2c init --core-path` (which pin core to a
+// local checkout via replace) are still recognized.
+//
+// The returned error preserves the underlying cause (via %w) so callers can
+// distinguish a missing file (os.ErrNotExist) from a read/parse failure.
 func ParseGoMod(dir string) (*GoModInfo, error) {
 	path := filepath.Join(dir, "go.mod")
-	f, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("open go.mod: %w", err)
+		return nil, fmt.Errorf("read go.mod: %w", err)
 	}
-	defer func() { _ = f.Close() }()
+
+	f, err := modfile.Parse(path, data, nil)
+	if err != nil {
+		return nil, fmt.Errorf("parse go.mod: %w", err)
+	}
 
 	info := &GoModInfo{}
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if strings.HasPrefix(line, "module ") {
-			info.ModulePath = strings.TrimPrefix(line, "module ")
-		}
-		// Only the require line carries the core module path. Skip comments and
-		// the replace directive: a go.mod generated with --core-path also
-		// mentions contract-to-cash/core in a comment and a replace directive,
-		// and those must not overwrite the module path parsed from require.
-		if strings.HasPrefix(line, "//") || strings.HasPrefix(line, "replace ") {
-			continue
-		}
-		if strings.Contains(line, "contract-to-cash/core") {
-			fields := strings.Fields(line)
-			if len(fields) >= 1 {
-				info.CoreModule = fields[0]
-			}
+	if f.Module != nil {
+		info.ModulePath = f.Module.Mod.Path
+	}
+
+	for _, req := range f.Require {
+		if req.Mod.Path == coreModulePath {
+			info.CoreModule = coreModulePath
+			break
 		}
 	}
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("scan go.mod: %w", err)
+	// A local replace of core (e.g. from `c2c init --core-path`) also counts as
+	// depending on core, even if there is no matching require line.
+	if info.CoreModule == "" {
+		for _, rep := range f.Replace {
+			if rep.Old.Path == coreModulePath {
+				info.CoreModule = coreModulePath
+				break
+			}
+		}
 	}
 	return info, nil
 }

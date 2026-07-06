@@ -178,6 +178,54 @@ func TestAddCmd_RejectsNonProjectDir(t *testing.T) {
 	}
 }
 
+// TestAddCmd_RejectsFalsePositiveProject guards issue #10: a project whose own
+// module path merely contains the substring "contract-to-cash/core" but which
+// does not depend on core must be rejected, not silently scaffolded into.
+func TestAddCmd_RejectsFalsePositiveProject(t *testing.T) {
+	dir := t.TempDir()
+	gomod := "module github.com/acme/contract-to-cash/core-tools\n\ngo 1.25.8\n\n" +
+		"require github.com/spf13/cobra v1.10.2\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	err := runCLI(t, "add", "repository", "customer")
+	if err == nil {
+		t.Fatal("expected error: project does not depend on core")
+	}
+	if !strings.Contains(err.Error(), "does not depend on") {
+		t.Errorf("error should explain the project does not depend on core; got: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join("internal")); statErr == nil {
+		t.Error("no files should be created for a non-core project")
+	}
+}
+
+// TestAddCmd_PropagatesReadError guards issue #10: a real IO error reading
+// go.mod (here, unreadable) must not be swallowed into the friendly
+// "no go.mod in the current directory" message.
+func TestAddCmd_PropagatesReadError(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root: file mode permission checks do not apply")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "go.mod")
+	if err := os.WriteFile(path, []byte("module github.com/example/svc\n"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, 0o644) })
+	t.Chdir(dir)
+
+	err := runCLI(t, "add", "repository", "customer")
+	if err == nil {
+		t.Fatal("expected error for unreadable go.mod")
+	}
+	if strings.Contains(err.Error(), "no go.mod in the current directory") {
+		t.Errorf("read error must not be reported as a missing go.mod; got: %v", err)
+	}
+}
+
 // TestAddCmd_RejectsProjectWithoutCore guards that a go.mod that does not
 // depend on contract-to-cash/core is rejected.
 func TestAddCmd_RejectsProjectWithoutCore(t *testing.T) {

@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
+	"os"
 
 	"github.com/contract-to-cash/cli/internal/scaffold"
 	"github.com/spf13/cobra"
@@ -24,8 +26,14 @@ func init() {
 func requireProject() error {
 	info, err := scaffold.ParseGoMod(".")
 	if err != nil {
-		return fmt.Errorf("not a contract-to-cash project: no go.mod in the current directory; " +
-			"run this command from your service root (create one with 'c2c init')")
+		// Only a genuinely missing go.mod means "you're not in a project root".
+		// A permission/IO/parse error is a real failure and must not be
+		// swallowed into the friendly message, which would mislead the user.
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("not a contract-to-cash project: no go.mod in the current directory; " +
+				"run this command from your service root (create one with 'c2c init')")
+		}
+		return fmt.Errorf("not a contract-to-cash project: %w", err)
 	}
 	if info.CoreModule == "" {
 		return fmt.Errorf("current project (%s) does not depend on github.com/contract-to-cash/core; "+

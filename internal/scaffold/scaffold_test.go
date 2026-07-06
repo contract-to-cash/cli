@@ -1,6 +1,7 @@
 package scaffold
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -140,12 +141,122 @@ replace github.com/contract-to-cash/core => "/opt/core check out"
 	}
 }
 
+// TestParseGoMod_SingleLineRequire covers the form `go mod tidy` emits when core
+// is the only direct dependency (also the form used by the cmd test helper).
+// The old substring/field parser misparsed this as CoreModule == "require".
+func TestParseGoMod_SingleLineRequire(t *testing.T) {
+	dir := t.TempDir()
+	gomod := `module github.com/example/svc
+
+go 1.25.8
+
+require github.com/contract-to-cash/core v0.1.0
+`
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	info, err := ParseGoMod(dir)
+	if err != nil {
+		t.Fatalf("ParseGoMod failed: %v", err)
+	}
+	if info.ModulePath != "github.com/example/svc" {
+		t.Errorf("ModulePath = %q, want %q", info.ModulePath, "github.com/example/svc")
+	}
+	if info.CoreModule != "github.com/contract-to-cash/core" {
+		t.Errorf("CoreModule = %q, want %q", info.CoreModule, "github.com/contract-to-cash/core")
+	}
+}
+
+// TestParseGoMod_ReplaceOnly covers a go.mod that depends on core solely via a
+// replace directive (local checkout) with no matching require line. A local
+// replace of core must still count as depending on core.
+func TestParseGoMod_ReplaceOnly(t *testing.T) {
+	dir := t.TempDir()
+	gomod := `module github.com/example/svc
+
+go 1.25.8
+
+replace github.com/contract-to-cash/core => ../core
+`
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	info, err := ParseGoMod(dir)
+	if err != nil {
+		t.Fatalf("ParseGoMod failed: %v", err)
+	}
+	if info.ModulePath != "github.com/example/svc" {
+		t.Errorf("ModulePath = %q, want %q", info.ModulePath, "github.com/example/svc")
+	}
+	if info.CoreModule != "github.com/contract-to-cash/core" {
+		t.Errorf("CoreModule = %q, want %q", info.CoreModule, "github.com/contract-to-cash/core")
+	}
+}
+
+// TestParseGoMod_FalsePositiveModulePath is the regression guard for issue #10:
+// a project whose own module path merely contains the substring
+// "contract-to-cash/core" but which does NOT depend on core must be reported as
+// not depending on core (CoreModule empty), so `c2c add` rejects it.
+func TestParseGoMod_FalsePositiveModulePath(t *testing.T) {
+	dir := t.TempDir()
+	gomod := `module github.com/acme/contract-to-cash/core-tools
+
+go 1.25.8
+
+require github.com/spf13/cobra v1.10.2
+`
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	info, err := ParseGoMod(dir)
+	if err != nil {
+		t.Fatalf("ParseGoMod failed: %v", err)
+	}
+	if info.ModulePath != "github.com/acme/contract-to-cash/core-tools" {
+		t.Errorf("ModulePath = %q, want %q", info.ModulePath, "github.com/acme/contract-to-cash/core-tools")
+	}
+	if info.CoreModule != "" {
+		t.Errorf("CoreModule = %q, want empty (project does not depend on core)", info.CoreModule)
+	}
+}
+
 func TestParseGoMod_MissingFile(t *testing.T) {
 	dir := t.TempDir()
 
 	_, err := ParseGoMod(dir)
 	if err == nil {
 		t.Fatal("expected error for missing go.mod")
+	}
+	// The missing-file case must surface as os.ErrNotExist so callers can
+	// distinguish it from a read/parse failure.
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("error should wrap os.ErrNotExist; got: %v", err)
+	}
+}
+
+// TestParseGoMod_UnreadableFile covers an existing but unreadable go.mod: the
+// error must propagate and must NOT be a not-exist error (so requireProject
+// does not misreport it as "no go.mod").
+func TestParseGoMod_UnreadableFile(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root: file mode permission checks do not apply")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "go.mod")
+	if err := os.WriteFile(path, []byte("module github.com/example/svc\n"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, 0o644) })
+
+	_, err := ParseGoMod(dir)
+	if err == nil {
+		t.Fatal("expected error for unreadable go.mod")
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		t.Errorf("unreadable file must not be reported as not-exist; got: %v", err)
 	}
 }
 
