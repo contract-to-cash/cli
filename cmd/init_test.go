@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/contract-to-cash/cli/internal/scaffold"
 )
 
 func TestInitCmd_NonInteractive(t *testing.T) {
@@ -269,5 +271,56 @@ func TestInitCmd_ExistingDirectory(t *testing.T) {
 
 	if err := runCLI(t, "init", "my-svc", "--no-interactive"); err == nil {
 		t.Fatal("expected error when the target directory already exists")
+	}
+}
+
+// TestInitCmd_FileNameCollision guards issue #12 item 8: when a regular file
+// (not a directory) already occupies the target path, the error must say so
+// rather than the misleading "directory ... already exists".
+func TestInitCmd_FileNameCollision(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("my-svc", []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runCLI(t, "init", "my-svc", "--no-interactive")
+	if err == nil {
+		t.Fatal("expected error when a file with the service name already exists")
+	}
+	if !strings.Contains(err.Error(), "a file named") {
+		t.Errorf("error should report a file collision, not a directory; got: %v", err)
+	}
+}
+
+// TestScaffoldProject_CleansUpPartialOnFailure guards issue #12 item 4: a
+// mid-scaffold failure must not leave a partial project behind (which would then
+// block a re-run with "directory already exists"). A regular file placed where
+// Init needs to create the cmd/ directory forces the failure after go.mod and
+// main.go are written.
+func TestScaffoldProject_CleansUpPartialOnFailure(t *testing.T) {
+	base := t.TempDir()
+	outputDir := filepath.Join(base, "proj")
+	if err := os.MkdirAll(outputDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outputDir, "cmd"), []byte("blocker"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	data := &scaffold.InitData{
+		ServiceName:   "proj",
+		ModulePath:    "example.com/proj",
+		CoreModule:    "github.com/contract-to-cash/core",
+		CoreVersion:   "latest",
+		Currency:      "JPY",
+		Port:          "8080",
+		ContractTypes: []string{"subscription"},
+	}
+
+	if err := scaffoldProject(outputDir, data); err == nil {
+		t.Fatal("expected scaffold to fail when cmd/ is blocked by a file")
+	}
+	if _, statErr := os.Stat(outputDir); !os.IsNotExist(statErr) {
+		t.Errorf("partial project should be cleaned up on failure; still present: %v", statErr)
 	}
 }

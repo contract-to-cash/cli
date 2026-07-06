@@ -69,6 +69,49 @@ func TestAddPluginCmd_InvalidName(t *testing.T) {
 	}
 }
 
+// TestAddPluginCmd_HooksTrailingComma guards issue #12: a trailing comma (or any
+// empty element) in --hooks must be dropped, not rejected as an unknown ""
+// hook, matching add gateway's --methods handling.
+func TestAddPluginCmd_HooksTrailingComma(t *testing.T) {
+	chdirProject(t)
+
+	if err := runCLI(t, "add", "plugin", "my-discount", "--hooks", "discount,"); err != nil {
+		t.Fatalf("trailing comma in --hooks should be tolerated: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join("internal", "plugin", "my-discount.go")); err != nil {
+		t.Errorf("expected generated plugin: %v", err)
+	}
+}
+
+// TestAddPluginCmd_NoInteractiveRequiresHooks guards issue #12: --no-interactive
+// (added to mirror init / add gateway) must not launch the wizard; without
+// --hooks there is no default hook set, so it errors clearly.
+func TestAddPluginCmd_NoInteractiveRequiresHooks(t *testing.T) {
+	chdirProject(t)
+
+	err := runCLI(t, "add", "plugin", "my-plugin", "--no-interactive")
+	if err == nil {
+		t.Fatal("expected error: --no-interactive without --hooks")
+	}
+	if !strings.Contains(err.Error(), "hooks") {
+		t.Errorf("error should mention hooks; got: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join("internal", "plugin")); statErr == nil {
+		t.Error("no plugin should be scaffolded when hooks are missing")
+	}
+}
+
+func TestAddPluginCmd_NoInteractiveWithHooks(t *testing.T) {
+	chdirProject(t)
+
+	if err := runCLI(t, "add", "plugin", "my-tax", "--no-interactive", "--hooks", "tax"); err != nil {
+		t.Fatalf("--no-interactive with --hooks should work: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join("internal", "plugin", "my-tax.go")); err != nil {
+		t.Errorf("expected generated plugin: %v", err)
+	}
+}
+
 func TestAddGatewayCmd_MethodsFlag(t *testing.T) {
 	chdirProject(t)
 

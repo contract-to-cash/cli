@@ -20,6 +20,7 @@ func resetFlags(t *testing.T) {
 	initNoInteractive = false
 	pluginHooks = ""
 	pluginCurrency = "JPY"
+	pluginNoInteractive = false
 	gatewayMethods = ""
 	gatewayNoInteractive = false
 }

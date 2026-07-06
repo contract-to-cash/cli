@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 
 	"github.com/contract-to-cash/cli/internal/prompt"
 	"github.com/contract-to-cash/cli/internal/scaffold"
@@ -42,45 +41,36 @@ func init() {
 // validName allows lowercase alphanumeric with hyphens, but not starting/ending with hyphen.
 var validName = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
-func validatePort(port string) error {
-	n, err := strconv.Atoi(port)
-	if err != nil {
-		return fmt.Errorf("invalid port %q: must be a number", port)
-	}
-	if n < 1 || n > 65535 {
-		return fmt.Errorf("invalid port %d: must be between 1 and 65535", n)
-	}
-	return nil
-}
+// corePathEnv is the environment variable consulted as a fallback for the
+// --core-path flag. It only applies to the flag (non-interactive) path; the
+// wizard pre-fills its core-path field from it instead, so an intentionally
+// empty wizard answer is honored rather than silently overridden (issue #12).
+const corePathEnv = "C2C_CORE_PATH"
 
-// resolveCorePath resolves the local core checkout path from the --core-path
-// flag, falling back to the C2C_CORE_PATH environment variable. It returns an
-// empty string when neither is set, and an error when the path is set but does
-// not look like a Go module checkout.
-func resolveCorePath(flagValue string) (string, error) {
+// resolveCorePathFlag resolves the local core checkout path from the
+// --core-path flag, falling back to the C2C_CORE_PATH environment variable
+// when the flag is empty. It returns an empty string when neither is set, and
+// an error when the path is set but does not look like a Go module checkout.
+func resolveCorePathFlag(flagValue string) (string, error) {
 	path := flagValue
 	if path == "" {
-		path = os.Getenv("C2C_CORE_PATH")
+		path = os.Getenv(corePathEnv)
 	}
-	if path == "" {
-		return "", nil
-	}
+	return scaffold.ResolveCorePath(path)
+}
 
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return "", fmt.Errorf("resolve core path %q: %w", path, err)
+// scaffoldProject runs the scaffolder and, on failure, removes the partial
+// project directory it created so a re-run isn't blocked by "directory already
+// exists" (issue #12). runInit only calls this after confirming outputDir did
+// not previously exist, so the directory is ours to remove.
+func scaffoldProject(outputDir string, data *scaffold.InitData) error {
+	if err := scaffold.Init(outputDir, data); err != nil {
+		if rmErr := os.RemoveAll(outputDir); rmErr != nil {
+			return fmt.Errorf("%w\n(failed to clean up the partial project at %s: %v; remove it manually and re-run)", err, outputDir, rmErr)
+		}
+		return err
 	}
-	info, err := os.Stat(abs)
-	if err != nil {
-		return "", fmt.Errorf("core path %s: %w", abs, err)
-	}
-	if !info.IsDir() {
-		return "", fmt.Errorf("core path %s is not a directory", abs)
-	}
-	if _, err := os.Stat(filepath.Join(abs, "go.mod")); err != nil {
-		return "", fmt.Errorf("core path %s does not contain a go.mod (expected a contract-to-cash/core checkout)", abs)
-	}
-	return abs, nil
+	return nil
 }
 
 func runInit(cmd *cobra.Command, args []string) error {
@@ -94,7 +84,10 @@ func runInit(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if _, err := os.Stat(outputDir); err == nil {
+	if info, err := os.Stat(outputDir); err == nil {
+		if !info.IsDir() {
+			return fmt.Errorf("a file named %s already exists; choose a different service name", name)
+		}
 		return fmt.Errorf("directory %s already exists", outputDir)
 	}
 
@@ -115,14 +108,14 @@ func runInit(cmd *cobra.Command, args []string) error {
 	var data *scaffold.InitData
 
 	if initNoInteractive {
-		if err := validatePort(initPort); err != nil {
+		if err := scaffold.ValidatePort(initPort); err != nil {
 			return err
 		}
 		currency, err := scaffold.NormalizeCurrency(initCurrency)
 		if err != nil {
 			return err
 		}
-		corePath, err := resolveCorePath(initCorePath)
+		corePath, err := resolveCorePathFlag(initCorePath)
 		if err != nil {
 			return err
 		}
@@ -156,7 +149,16 @@ func runInit(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		answers, err := prompt.RunInitWizard(name, initModule, initPort, initCorePath, currencyDefault)
+		// Pre-fill the wizard's core-path field from the flag, falling back to
+		// C2C_CORE_PATH. Doing the env fallback here (rather than after the
+		// wizard) makes the value visible and editable, and lets an
+		// intentionally-cleared field mean "use the published module" — the
+		// env var no longer silently overrides an empty answer (issue #12).
+		corePathDefault := initCorePath
+		if corePathDefault == "" {
+			corePathDefault = os.Getenv(corePathEnv)
+		}
+		answers, err := prompt.RunInitWizard(name, initModule, initPort, corePathDefault, currencyDefault)
 		if err != nil {
 			return fmt.Errorf("wizard cancelled: %w", err)
 		}
@@ -165,14 +167,16 @@ func runInit(cmd *cobra.Command, args []string) error {
 		if err := scaffold.ValidateModulePath(answers.ModulePath); err != nil {
 			return err
 		}
-		if err := validatePort(answers.Port); err != nil {
+		if err := scaffold.ValidatePort(answers.Port); err != nil {
 			return err
 		}
 		currency, err := scaffold.NormalizeCurrency(answers.Currency)
 		if err != nil {
 			return err
 		}
-		corePath, err := resolveCorePath(answers.CorePath)
+		// No env fallback here: the answer is taken literally so a cleared
+		// field is honored. The env var already pre-filled corePathDefault.
+		corePath, err := scaffold.ResolveCorePath(answers.CorePath)
 		if err != nil {
 			return err
 		}
@@ -194,7 +198,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 	fmt.Printf("\nCreating service %s in %s\n\n", name, outputDir)
 
-	if err := scaffold.Init(outputDir, data); err != nil {
+	if err := scaffoldProject(outputDir, data); err != nil {
 		return err
 	}
 

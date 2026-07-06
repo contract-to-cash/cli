@@ -2,6 +2,7 @@ package scaffold
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 
@@ -34,6 +35,50 @@ func (d *InitData) CoreRequire() string {
 		return CompatibleCoreVersion
 	}
 	return d.CoreVersion
+}
+
+// ValidatePort reports whether port is a valid TCP port number (1-65535).
+// It is shared between the non-interactive flag path and the interactive
+// wizard's inline huh.Validate so both reject bad input identically — the
+// wizard fails fast on the port field instead of discarding all answers at the
+// end (issue #12).
+func ValidatePort(port string) error {
+	n, err := strconv.Atoi(port)
+	if err != nil {
+		return fmt.Errorf("invalid port %q: must be a number", port)
+	}
+	if n < 1 || n > 65535 {
+		return fmt.Errorf("invalid port %d: must be between 1 and 65535", n)
+	}
+	return nil
+}
+
+// ResolveCorePath validates that path points at a local contract-to-cash/core
+// checkout — a directory containing a go.mod — and returns its absolute form.
+// An empty path returns ("", nil) so callers can treat "not set" as "use the
+// published module". It performs no environment-variable fallback; that policy
+// lives with the caller so an intentionally empty wizard answer is honored
+// (issue #12). It is shared with the wizard's inline huh.Validate so a bad
+// path is rejected on the field instead of after the whole form completes.
+func ResolveCorePath(path string) (string, error) {
+	if path == "" {
+		return "", nil
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", fmt.Errorf("resolve core path %q: %w", path, err)
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return "", fmt.Errorf("core path %s: %w", abs, err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("core path %s is not a directory", abs)
+	}
+	if _, err := os.Stat(filepath.Join(abs, "go.mod")); err != nil {
+		return "", fmt.Errorf("core path %s does not contain a go.mod (expected a contract-to-cash/core checkout)", abs)
+	}
+	return abs, nil
 }
 
 // ValidateModulePath reports whether path is a well-formed Go module path.
