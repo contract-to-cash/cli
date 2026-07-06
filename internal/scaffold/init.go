@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
+
+	"golang.org/x/mod/module"
+	"golang.org/x/mod/semver"
 )
 
 // InitData holds template data for the init command.
@@ -31,6 +34,36 @@ func (d *InitData) CoreRequire() string {
 		return CompatibleCoreVersion
 	}
 	return d.CoreVersion
+}
+
+// ValidateModulePath reports whether path is a well-formed Go module path.
+// The value is interpolated verbatim into the generated go.mod `module`
+// directive, so an unchecked value (e.g. one containing a space or newline)
+// produces a go.mod that no go command can parse. module.CheckPath is the
+// canonical validator the toolchain itself uses.
+func ValidateModulePath(path string) error {
+	if path == "" {
+		return fmt.Errorf("module path must not be empty")
+	}
+	if err := module.CheckPath(path); err != nil {
+		return fmt.Errorf("invalid module path %q: %w", path, err)
+	}
+	return nil
+}
+
+// ValidateCoreVersion reports whether v is an acceptable --core-version value.
+// It accepts "latest" and the empty string (both fall back to
+// CompatibleCoreVersion in CoreRequire) or a valid semantic version carrying a
+// leading "v" (e.g. v0.1.0). Anything else — a bare "0.1.0", whitespace, or a
+// newline — would corrupt the generated go.mod require block.
+func ValidateCoreVersion(v string) error {
+	if v == "" || v == "latest" {
+		return nil
+	}
+	if !semver.IsValid(v) {
+		return fmt.Errorf("invalid core version %q: must be \"latest\" or a valid semantic version with a leading 'v' (e.g. v0.1.0)", v)
+	}
+	return nil
 }
 
 // CorePathQuoted returns CorePath as a double-quoted go.mod string token.

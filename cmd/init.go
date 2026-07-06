@@ -98,6 +98,20 @@ func runInit(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("directory %s already exists", outputDir)
 	}
 
+	// Pre-flight validation for values that are interpolated verbatim into the
+	// generated go.mod. Reject bad input before any files are created, and (for
+	// the interactive path) before the wizard starts — mirroring the --currency
+	// check below. --core-version applies to both paths; a non-empty --module
+	// flag is checked here so an invalid value fails fast even in the wizard.
+	if err := scaffold.ValidateCoreVersion(initCoreVersion); err != nil {
+		return err
+	}
+	if initModule != "" {
+		if err := scaffold.ValidateModulePath(initModule); err != nil {
+			return err
+		}
+	}
+
 	var data *scaffold.InitData
 
 	if initNoInteractive {
@@ -116,6 +130,9 @@ func runInit(cmd *cobra.Command, args []string) error {
 		modulePath := initModule
 		if modulePath == "" {
 			modulePath = "github.com/" + name
+		}
+		if err := scaffold.ValidateModulePath(modulePath); err != nil {
+			return err
 		}
 		data = &scaffold.InitData{
 			ServiceName:   name,
@@ -142,6 +159,11 @@ func runInit(cmd *cobra.Command, args []string) error {
 		answers, err := prompt.RunInitWizard(name, initModule, initPort, initCorePath, currencyDefault)
 		if err != nil {
 			return fmt.Errorf("wizard cancelled: %w", err)
+		}
+		// Defensive: the wizard's Validate already rejects malformed input, but
+		// re-check the resolved module path (which may have been defaulted).
+		if err := scaffold.ValidateModulePath(answers.ModulePath); err != nil {
+			return err
 		}
 		if err := validatePort(answers.Port); err != nil {
 			return err

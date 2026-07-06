@@ -29,6 +29,49 @@ func TestInitGoMod_GoDirectiveMatchesCore(t *testing.T) {
 	}
 }
 
+func TestValidateModulePath(t *testing.T) {
+	valid := []string{
+		"github.com/example/svc",
+		"github.com/my-svc",
+		"example.com/acme/billing",
+		"gopkg.in/yaml.v2",
+	}
+	for _, p := range valid {
+		if err := ValidateModulePath(p); err != nil {
+			t.Errorf("ValidateModulePath(%q) = %v, want nil", p, err)
+		}
+	}
+
+	invalid := []string{
+		"",                     // empty
+		"example.com/foo bar",  // space -> corrupts go.mod module directive
+		"example.com/foo\nbar", // newline
+		"example.com/Foo!",     // invalid char
+		"-badstart",
+	}
+	for _, p := range invalid {
+		if err := ValidateModulePath(p); err == nil {
+			t.Errorf("ValidateModulePath(%q) = nil, want error", p)
+		}
+	}
+}
+
+func TestValidateCoreVersion(t *testing.T) {
+	valid := []string{"", "latest", "v0.1.0", "v1.2.3", "v0.3.0-rc.1"}
+	for _, v := range valid {
+		if err := ValidateCoreVersion(v); err != nil {
+			t.Errorf("ValidateCoreVersion(%q) = %v, want nil", v, err)
+		}
+	}
+
+	invalid := []string{"0.1.0", "abc", "v0.1.0 broken", "latest\n", "1.2.3-beta"}
+	for _, v := range invalid {
+		if err := ValidateCoreVersion(v); err == nil {
+			t.Errorf("ValidateCoreVersion(%q) = nil, want error", v)
+		}
+	}
+}
+
 func TestInitData_CoreRequire(t *testing.T) {
 	cases := map[string]string{
 		"":       CompatibleCoreVersion,
