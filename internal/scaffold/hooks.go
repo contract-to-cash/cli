@@ -119,6 +119,20 @@ var AllHooks = []HookMeta{
 		},
 	},
 	{
+		Name: "contract-cancel-scheduled", InterfaceName: "OnContractCancelScheduledHook",
+		ImportGroups: []string{"contract"}, FiredBy: "integrator",
+		Methods: []HookMethod{
+			{"OnContractCancelScheduled", "OnContractCancelScheduled(ctx *plugin.Context, c *contract.ContractAggregate) error"},
+		},
+	},
+	{
+		Name: "contract-cancel-unscheduled", InterfaceName: "OnContractCancelUnscheduledHook",
+		ImportGroups: []string{"contract"}, FiredBy: "integrator",
+		Methods: []HookMethod{
+			{"OnContractCancelUnscheduled", "OnContractCancelUnscheduled(ctx *plugin.Context, c *contract.ContractAggregate) error"},
+		},
+	},
+	{
 		Name: "contract-renew", InterfaceName: "OnContractRenewHook",
 		ImportGroups: []string{"contract"},
 		Methods: []HookMethod{
@@ -160,6 +174,12 @@ var AllHooks = []HookMeta{
 			{"OnRefund", "OnRefund(ctx *plugin.PaymentContext, refundAmount shared.Money) error"},
 		},
 	},
+	{
+		Name: "compensation-executed", InterfaceName: "OnCompensationExecutedHook",
+		Methods: []HookMethod{
+			{"OnCompensationExecuted", "OnCompensationExecuted(ctx *plugin.PaymentContext, result plugin.CompensationResult) error"},
+		},
+	},
 
 	// --- Metrics hooks (use *plugin.Context) ---
 	{
@@ -177,9 +197,8 @@ var AllHooks = []HookMeta{
 	},
 	{
 		Name: "payment-processed", InterfaceName: "OnPaymentProcessedHook",
-		ImportGroups: []string{"payment"},
 		Methods: []HookMethod{
-			{"OnPaymentProcessed", "OnPaymentProcessed(ctx *plugin.Context, pmt *payment.Payment) error"},
+			{"OnPaymentProcessed", "OnPaymentProcessed(ctx *plugin.PaymentContext) error"},
 		},
 	},
 

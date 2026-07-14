@@ -11,7 +11,7 @@ Generated projects follow core's "bring your own DB / bring your own gateway" mo
 
 - **Project scaffolding** — `c2c init` generates a complete, buildable service (cobra CLI, HTTP server, config, in-memory infrastructure).
 - **Interactive or non-interactive** — A guided wizard (contract types, billing cycles, pricing models, plugins, Docker), or fully flag-driven with `--no-interactive`.
-- **Plugin skeletons** — Generate a plugin stub for any of core's 20 hook interfaces with `c2c add plugin`.
+- **Plugin skeletons** — Generate a plugin stub for any of core's 23 hook interfaces with `c2c add plugin`.
 - **Gateway & repository stubs** — Scaffold a `port.PaymentGateway` adapter or an in-memory repository with `c2c add gateway` / `c2c add repository`.
 - **Local core development** — Point generated projects at a local core checkout via `--core-path` or `C2C_CORE_PATH` (emits a `replace` directive).
 - **Version-pinned templates** — Templates are tested against a known-compatible core release (`CompatibleCoreVersion`).
@@ -105,13 +105,13 @@ Generates a plugin skeleton under `internal/plugin/` implementing the hooks you 
 c2c add plugin loyalty --hooks discount,contract-activate
 ```
 
-Available hook names (core exposes 20 hook interfaces, each ISP-segregated — implement only what you need):
+Available hook names (core exposes 23 hook interfaces, each ISP-segregated — implement only what you need):
 
 | Category | Hook names |
 |---|---|
 | Billing calculation | `discount`, `tax`, `invoice-lifecycle` |
-| Contract lifecycle | `contract-create`, `contract-activate`, `contract-suspend`, `contract-resume`, `contract-cancel`, `contract-renew`, `contract-trial-end` |
-| Payment | `before-charge`, `after-charge`, `payment-failed`, `refund` |
+| Contract lifecycle | `contract-create`, `contract-activate`, `contract-suspend`, `contract-resume`, `contract-cancel`, `contract-cancel-scheduled`, `contract-cancel-unscheduled`, `contract-renew`, `contract-trial-end` |
+| Payment | `before-charge`, `after-charge`, `payment-failed`, `refund`, `compensation-executed` |
 | Metrics | `contract-change`, `invoice-issued`, `payment-processed` |
 | Invoice generation | `invoice-generation` |
 | Credit note | `credit-note-issued`, `invoice-revised` |
