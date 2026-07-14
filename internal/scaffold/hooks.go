@@ -197,9 +197,8 @@ var AllHooks = []HookMeta{
 	},
 	{
 		Name: "payment-processed", InterfaceName: "OnPaymentProcessedHook",
-		ImportGroups: []string{"payment"},
 		Methods: []HookMethod{
-			{"OnPaymentProcessed", "OnPaymentProcessed(ctx *plugin.Context, pmt *payment.Payment) error"},
+			{"OnPaymentProcessed", "OnPaymentProcessed(ctx *plugin.PaymentContext) error"},
 		},
 	},
 
