@@ -119,6 +119,20 @@ var AllHooks = []HookMeta{
 		},
 	},
 	{
+		Name: "contract-cancel-scheduled", InterfaceName: "OnContractCancelScheduledHook",
+		ImportGroups: []string{"contract"}, FiredBy: "integrator",
+		Methods: []HookMethod{
+			{"OnContractCancelScheduled", "OnContractCancelScheduled(ctx *plugin.Context, c *contract.ContractAggregate) error"},
+		},
+	},
+	{
+		Name: "contract-cancel-unscheduled", InterfaceName: "OnContractCancelUnscheduledHook",
+		ImportGroups: []string{"contract"}, FiredBy: "integrator",
+		Methods: []HookMethod{
+			{"OnContractCancelUnscheduled", "OnContractCancelUnscheduled(ctx *plugin.Context, c *contract.ContractAggregate) error"},
+		},
+	},
+	{
 		Name: "contract-renew", InterfaceName: "OnContractRenewHook",
 		ImportGroups: []string{"contract"},
 		Methods: []HookMethod{
@@ -158,6 +172,12 @@ var AllHooks = []HookMeta{
 		ImportGroups: []string{"shared"},
 		Methods: []HookMethod{
 			{"OnRefund", "OnRefund(ctx *plugin.PaymentContext, refundAmount shared.Money) error"},
+		},
+	},
+	{
+		Name: "compensation-executed", InterfaceName: "OnCompensationExecutedHook",
+		Methods: []HookMethod{
+			{"OnCompensationExecuted", "OnCompensationExecuted(ctx *plugin.PaymentContext, result plugin.CompensationResult) error"},
 		},
 	},
 
